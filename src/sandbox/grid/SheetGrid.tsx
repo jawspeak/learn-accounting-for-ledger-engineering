@@ -9,7 +9,7 @@ import type {
   Side,
 } from '@contracts';
 import { engine } from '@engine';
-import { cellAmount, formatDollars, parseDollars } from '../../components/builder/model';
+import { cellAmount } from '../../components/builder/model';
 import {
   addAccount,
   addEntry,
@@ -25,6 +25,7 @@ import {
   updateAccount,
 } from '../model';
 import { useShowCodes } from '../codes';
+import { DEFAULT_SCALE, ScaleSelect, scaleOf, useMoney } from '../money';
 import { TagChips, TagsInput } from '../tags';
 import { ContraParentSelect, TypeOptions, useRemoveAccount } from '../EntityPanels';
 import { equalsAt, setAmount, setLabel, sheetBalance, toneOf } from './model';
@@ -54,7 +55,9 @@ export function SheetGrid({
   const [newName, setNewName] = useState('');
   const [newType, setNewType] = useState<AccountType>('asset');
   const [newNumber, setNewNumber] = useState('');
+  const [newScale, setNewScale] = useState(DEFAULT_SCALE);
   const show = useShowCodes();
+  const money = useMoney();
 
   // One account order for every view: auto (A = L + E) or the manual order; ← → only in manual.
   const accounts = orderedAccounts(e);
@@ -102,7 +105,7 @@ export function SheetGrid({
   const add = () => {
     const name = newName.trim();
     if (!name) return;
-    const { entity, id } = addAccount(e, name, newType, undefined, newNumber);
+    const { entity, id } = addAccount(e, name, newType, undefined, newNumber, newScale);
     onChange(entity);
     setNewName('');
     setNewNumber('');
@@ -134,7 +137,7 @@ export function SheetGrid({
       const shown: Side = amt < 0 ? (normal === 'dr' ? 'cr' : 'dr') : normal;
       return SIDES.map((s) => (
         <td key={`${key}-${a.id}-${s}`} className={`${colCls(i, s)} sh-num sh-bal`}>
-          {s === shown ? formatDollars(Math.abs(amt)) : formatDollars(0)}
+          {s === shown ? money.fmt(Math.abs(amt), scaleOf(a)) : money.fmt(0)}
           {s === shown && amt < 0 && <span className="sh-abnormal"> (abnormal)</span>}
         </td>
       ));
@@ -257,6 +260,7 @@ export function SheetGrid({
                 >
                   <TypeOptions accounts={accounts} />
                 </select>
+                <ScaleSelect value={newScale} onChange={setNewScale} />
                 <button type="submit" className="btn" disabled={!newName.trim()}>
                   ＋ Add
                 </button>
@@ -363,6 +367,7 @@ export function SheetGrid({
                       <MoneyCell
                         label={`Opening balance ${a.name}`}
                         cents={amt}
+                        scale={scaleOf(a)}
                         allowNegative
                         onChange={(c) => onChange(setOpening(e, a.id, c))}
                       />
@@ -442,14 +447,12 @@ export function SheetGrid({
                     ) : (
                       <span
                         className="is-bad"
-                        title={`Dr ${formatDollars(check.dr)} ≠ Cr ${formatDollars(check.cr)}`}
+                        title={`Dr ${money.fmt(check.dr)} ≠ Cr ${money.fmt(check.cr)}`}
                       >
-                        <span aria-hidden="true">✗</span>{' '}
-                        {formatDollars(Math.abs(check.dr - check.cr))}
+                        <span aria-hidden="true">✗</span> {money.fmt(Math.abs(check.dr - check.cr))}
                         <span className="sr-only">
                           {' '}
-                          Unbalanced: debits {formatDollars(check.dr)}, credits{' '}
-                          {formatDollars(check.cr)}
+                          Unbalanced: debits {money.fmt(check.dr)}, credits {money.fmt(check.cr)}
                         </span>
                       </span>
                     ))}
@@ -461,6 +464,7 @@ export function SheetGrid({
                         nav={`${ri}:${FIRST_AMOUNT_COL + i * 2 + si}`}
                         label={`Entry ${n1} ${a.name} ${SIDE_WORD[s]}`}
                         cents={cellAmount(row, a.id, s)}
+                        scale={scaleOf(a)}
                         lines={
                           row.postings.filter(
                             (p) => p.accountId === a.id && p.side === s && p.amount > 0,
@@ -633,8 +637,11 @@ function MoneyCell({
   nav,
   allowNegative,
   lines = 1,
+  scale,
 }: {
   cents: Money;
+  /** The account's decimal places: what can be typed, and how it's shown. */
+  scale: number;
   onChange(c: Money): void;
   label: string;
   nav?: string;
@@ -643,8 +650,9 @@ function MoneyCell({
    *  would merge the lines, so they're edited in the Journal. */
   lines?: number;
 }) {
+  const money = useMoney();
   const [draft, setDraft] = useState<string | null>(null);
-  const rest = cents === 0 ? '' : cents < 0 ? `−${formatDollars(-cents)}` : formatDollars(cents);
+  const rest = cents === 0 ? '' : money.fmt(cents, scale);
   if (lines > 1)
     return (
       <span className="sh-split" title={`${lines} journal lines — edit them in the Journal`}>
@@ -670,10 +678,10 @@ function MoneyCell({
       data-nav={nav}
       aria-label={label}
       value={draft ?? rest}
-      onFocus={() => setDraft(cents === 0 ? '' : String(cents / 100))}
+      onFocus={() => setDraft(money.input(cents))}
       onBlur={() => setDraft(null)}
       onChange={(ev) => {
-        const parsed = parseDollars(ev.target.value, { allowNegative, allowCents: true });
+        const parsed = money.parse(ev.target.value, scale, allowNegative);
         if (parsed === null) return;
         setDraft(ev.target.value);
         if (parsed !== cents) onChange(parsed);

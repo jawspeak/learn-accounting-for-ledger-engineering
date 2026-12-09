@@ -61,6 +61,9 @@ export interface SandboxState {
   title?: string;
   /** Show entity codes and GL account numbers in every view. */
   showCodes?: boolean;
+  /** In memory only (never in a file or link): the scale every amount is held at — the finest account's; absent = 2.
+   *  See src/sandbox/money.tsx. */
+  unit?: number;
   entities: SandboxEntity[];
   scenarios: SandboxScenario[];
 }

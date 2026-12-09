@@ -1,9 +1,9 @@
 import type { Account, AccountId, EntityBooks, Side } from '@contracts';
 import { engine } from '@engine';
 import { BalanceSheetPanel } from '../components/builder/BalanceSheetPanel';
-import { formatDollars } from '../components/builder/model';
 import '../components/animations/animations.css';
 import { useScrollToAt } from '../lib/useScrollToAt';
+import { scaleOf, useMoney } from './money';
 import { accountLabel, entityLabel, useShowCodes } from './codes';
 import { ColumnOrderToggle } from './ColumnOrderToggle';
 import { TagChips } from './tags';
@@ -69,6 +69,10 @@ function EntityLedger({
   const liab = shown.filter((a) => a.type === 'liability' || a.type === 'contra-liability');
   const eq = shown.filter((a) => !left.includes(a) && !liab.includes(a));
   const show = useShowCodes();
+  const money = useMoney();
+  // An account's amount at its scale; a total (no account) with as many decimals as it needs.
+  const fmtFor = (amount: number, id?: AccountId) =>
+    money.fmt(amount, id ? scaleOf(e.accounts.find((a) => a.id === id)) : undefined);
   const nameOf = (id: AccountId) => {
     const a = e.accounts.find((x) => x.id === id);
     return a ? accountLabel(a, show) : id;
@@ -158,7 +162,7 @@ function EntityLedger({
                       .filter(isPosted)
                       .map(
                         (p) =>
-                          `${p.side === 'dr' ? 'Dr' : 'Cr'} ${nameOf(p.accountId)} ${formatDollars(p.amount)}`,
+                          `${p.side === 'dr' ? 'Dr' : 'Cr'} ${nameOf(p.accountId)} ${fmtFor(p.amount, p.accountId)}`,
                       )
                       .join(' · ')}
                   </span>
@@ -188,6 +192,7 @@ function EntityLedger({
             accountIds={shown.map((a) => a.id)}
             typeOf={typeOf}
             nameOf={nameOf}
+            format={fmtFor}
           />
           <BalanceSheetPanel
             title="After"
@@ -196,6 +201,7 @@ function EntityLedger({
             accountIds={shown.map((a) => a.id)}
             typeOf={typeOf}
             nameOf={nameOf}
+            format={fmtFor}
           />
         </div>
       )}
@@ -226,6 +232,8 @@ function TAccount({
   owner: number;
 }) {
   const show = useShowCodes();
+  const money = useMoney();
+  const fmt = (amount: number) => money.fmt(amount, scaleOf(a));
   const normal = engine.normalSide(a.type);
   const bal = balance.lines.find((l) => l.accountId === a.id)?.amount ?? 0;
   const balSide = bal >= 0 ? normal : other(normal);
@@ -243,7 +251,7 @@ function TAccount({
     <div
       className={`tacct inc-${normal}`}
       role="group"
-      aria-label={`${a.name}, ${typeLabel(a.type).toLowerCase()} T-account (increases on the ${normal === 'dr' ? 'debit' : 'credit'} side), balance ${formatDollars(Math.abs(bal))} ${balSide === 'dr' ? 'debit' : 'credit'}`}
+      aria-label={`${a.name}, ${typeLabel(a.type).toLowerCase()} T-account (increases on the ${normal === 'dr' ? 'debit' : 'credit'} side), balance ${fmt(Math.abs(bal))} ${balSide === 'dr' ? 'debit' : 'credit'}`}
     >
       <div className="tacct__head">
         <span className="tacct__name" title={a.name}>
@@ -270,7 +278,7 @@ function TAccount({
                 opening !== 0 && s === (opening > 0 ? normal : other(normal)) ? (
                   <span key={s} className={`tacct__cell tacct__${s}`}>
                     <span className="tacct__ref">Bal</span>
-                    <span className="tacct__amt">{formatDollars(Math.abs(opening))}</span>
+                    <span className="tacct__amt">{fmt(Math.abs(opening))}</span>
                     <span className="visually-hidden">
                       {' '}
                       opening, {s === 'dr' ? 'debit' : 'credit'}
@@ -294,7 +302,7 @@ function TAccount({
                     >
                       E{l.n}
                     </SandboxLink>
-                    <span className="tacct__amt">{formatDollars(l[s])}</span>
+                    <span className="tacct__amt">{fmt(l[s])}</span>
                     <span className="visually-hidden"> {s === 'dr' ? 'debit' : 'credit'}</span>
                   </span>
                 ) : (
@@ -312,7 +320,7 @@ function TAccount({
                 {s === balSide && (
                   <>
                     <span className="visually-hidden">balance </span>
-                    <strong className="tacct__balval">{formatDollars(Math.abs(bal))}</strong>
+                    <strong className="tacct__balval">{fmt(Math.abs(bal))}</strong>
                   </>
                 )}
               </span>

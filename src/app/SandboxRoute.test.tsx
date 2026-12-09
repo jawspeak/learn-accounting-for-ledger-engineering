@@ -48,7 +48,7 @@ const mount = (view: SandboxView, s?: SandboxState, entity = 0, scenario = 0) =>
   render(
     <SandboxRoute
       view={view}
-      data={s ? engine.encodeState(s) : undefined}
+      data={s ? engine.encodeState(persistable(s)) : undefined}
       scenario={scenario}
       entity={entity}
     />,
@@ -799,5 +799,64 @@ describe('pointing agents to the format', () => {
     cleanup();
     mount('journal', bank());
     expect(screen.queryByRole('group', { name: 'Start with an agent' })).toBeNull();
+  });
+});
+
+describe('account scale (decimal places)', () => {
+  /** Cash at scale 2 (cents) and Fees at scale 4. */
+  const scaled = () => {
+    const s = emptyState();
+    s.entities[0]!.accounts = [
+      { id: 'cash', name: 'Cash', type: 'asset', scale: 2 },
+      { id: 'fees', name: 'Fees', type: 'revenue', scale: 4 },
+    ];
+    return s;
+  };
+
+  it('amounts are typed up to the account’s decimals; 1.23 Dr balances 1.2300 Cr; the link keeps each at its scale', () => {
+    mount('journal', scaled());
+    fireEvent.change(screen.getByLabelText('Entry 1 line 1 account'), {
+      target: { value: 'cash' },
+    });
+    const dr = screen.getByLabelText('Entry 1 line 1 debit') as HTMLInputElement;
+    fireEvent.focus(dr);
+    fireEvent.change(dr, { target: { value: '1.234' } }); // Cash takes 2 decimals: rejected
+    fireEvent.change(dr, { target: { value: '1.23' } });
+    fireEvent.change(screen.getByLabelText('Entry 1 line 2 account'), {
+      target: { value: 'fees' },
+    });
+    fireEvent.change(screen.getByLabelText('Entry 1 line 2 credit'), {
+      target: { value: '1.2300' },
+    });
+    // Balanced across scales: no ✗.
+    expect(document.querySelector('.jx-status')).toBeNull();
+    flush();
+    expect(urlBooks(0, 'you').rows[0]!.postings).toEqual([
+      { accountId: 'cash', side: 'dr', amount: 123 },
+      { accountId: 'fees', side: 'cr', amount: 12300 },
+    ]);
+    fireEvent.blur(screen.getByLabelText('Entry 1 line 2 credit'));
+    expect(screen.getByLabelText<HTMLInputElement>('Entry 1 line 2 credit').value).toBe('$1.2300');
+  });
+
+  it('the scale is chosen when an account is created (default 2), shown in Accounts, and fixed', () => {
+    mount('journal', scaled());
+    fireEvent.click(screen.getByText(/^Accounts \(/));
+    fireEvent.change(screen.getByPlaceholderText('New account name'), {
+      target: { value: 'Units' },
+    });
+    fireEvent.change(screen.getByLabelText('New account scale (decimal places)'), {
+      target: { value: '0' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Add account' }));
+    flush();
+    const accts = urlState()!.entities[0]!.accounts;
+    expect(accts.map((a) => [a.id, a.scale])).toEqual([
+      ['cash', 2],
+      ['fees', 4],
+      ['units', 0],
+    ]);
+    const fees = screen.getByLabelText('Name of Fees').closest('tr')!;
+    expect(fees.querySelector('.sbx-scale')!.textContent).toBe('4');
   });
 });

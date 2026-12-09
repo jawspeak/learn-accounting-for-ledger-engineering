@@ -81,12 +81,18 @@
                   "items": {
                     "type": "string"
                   }
+                },
+                "scale": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 8
                 }
               },
               "required": [
                 "id",
                 "name",
-                "type"
+                "type",
+                "scale"
               ],
               "additionalProperties": false
             }

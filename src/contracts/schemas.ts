@@ -21,19 +21,28 @@ const id = z.string().regex(/^[a-z0-9][a-z0-9-]*$/, 'kebab-case id');
 const money = z.number().int();
 const md = z.string();
 
+const accountFields = {
+  id,
+  name: z.string().min(1),
+  type: accountTypeSchema,
+  contraOf: id.optional(),
+  equityGroup: z.enum(['paid-in', 'retained']).optional(),
+  description: z.string().optional(),
+  subtitle: z.string().optional(),
+  number: z.string().optional(),
+  tags: z.array(z.string()).optional(),
+};
+const contraNeedsParent = (a: { type: string; contraOf?: string }) =>
+  !a.type.startsWith('contra-') || !!a.contraOf;
+
 export const accountSchema = z
-  .object({
-    id,
-    name: z.string().min(1),
-    type: accountTypeSchema,
-    contraOf: id.optional(),
-    equityGroup: z.enum(['paid-in', 'retained']).optional(),
-    description: z.string().optional(),
-    subtitle: z.string().optional(),
-    number: z.string().optional(),
-    tags: z.array(z.string()).optional(),
-  })
-  .refine((a) => !a.type.startsWith('contra-') || !!a.contraOf, 'contra accounts need contraOf');
+  .object(accountFields)
+  .refine(contraNeedsParent, 'contra accounts need contraOf');
+
+/** A Sandbox account: every one has a scale — its amounts' decimal places (2 = cents), 0–8. */
+export const sandboxAccountSchema = z
+  .object({ ...accountFields, scale: z.number().int().min(0).max(8) })
+  .refine(contraNeedsParent, 'contra accounts need contraOf');
 
 export const entitySchema = z.object({
   id,
@@ -235,7 +244,7 @@ export const sandboxStateSchema = z.object({
       id: z.string(),
       name: z.string(),
       code: z.string().optional(),
-      accounts: z.array(accountSchema),
+      accounts: z.array(sandboxAccountSchema),
       showBalanceSheets: z.boolean(),
       columnOrder: z.array(z.string()).optional(),
       sortByNumber: z.boolean().optional(),

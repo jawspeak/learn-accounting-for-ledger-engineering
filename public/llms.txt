@@ -7,7 +7,7 @@
 
 ## Sandbox files
 
-- [Sandbox file format](sandbox-format.md): every field, the conventions (amounts in cents, dr/cr, events shared
+- [Sandbox file format](sandbox-format.md): every field, the conventions (amounts as integers at each account's scale, dr/cr, events shared
   across entities, "none" for no entry), the checks the Sandbox runs, and tips for modelling.
 - [JSON Schema](sandbox.schema.json): the file's schema (draft 2020-12), generated from the app's validator.
 - [Example file](sandbox-example.json): a complete, valid Sandbox file — a coffee cart and its bank.

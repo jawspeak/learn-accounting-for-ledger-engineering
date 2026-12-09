@@ -16,10 +16,12 @@ The Sandbox imports one JSON file (⋯ Sandbox menu → Import). The format is d
    `name`, `type` (asset, liability, equity, revenue, expense, dividend, or contra-* with `contraOf`). Entity `code`
    and account `number` are optional; use the user's numbering if they have one — don't invent a convention.
    Accounts can also carry short free-form `tags` (["GL Acct", "review"]) for discussion.
+   Every account needs a `scale` (decimal places, usually 2 = cents); amounts are integers at their account's
+   scale (scale 2: 100 = $1.00; scale 4: 12345 = $1.2345), and entries balance as amounts across scales.
 3. **Write the scenarios**: a `title`, a markdown `text` telling the story, each entity's `opening` balances (cents,
    on the account's normal side), and `events` in order.
 4. **Book each event in every entity it touches** — `lines[entityId]` is that entity's journal entry: `{ accountId,
-   side: "dr" | "cr", amount }`, amounts in **integer cents**, debits = credits. One business event is one compound
+   side: "dr" | "cr", amount }`, amounts **integers at the account's scale**, debits = credits. One business event is one compound
    entry per entity. If the event doesn't touch an entity, list it in `none` — every entity should be in `lines` or
    `none` for every event, or the Sandbox flags the missing side.
 5. **Check the file** before handing it over:

@@ -4,6 +4,7 @@
  * the same zod schema (public/sandbox.schema.json); tests keep both in step with this code.
  */
 import { schemas, type SandboxState } from '@contracts';
+import { fromFile, formatUnits, unitOf } from './money';
 import { slugify } from './model';
 
 /** "zap-a-wallet-on-an-fbo-account-20261120-061530Z.json": the title, then the UTC time it was saved. */
@@ -67,7 +68,9 @@ export function checkSandbox(s: SandboxState): string[] {
           `${e.name}: "${a.name}" reduces "${a.contraOf}", which isn't one of its accounts.`,
         );
   }
-  for (const sc of s.scenarios) {
+  const mem = fromFile(s);
+  const unit = unitOf(mem);
+  for (const [si, sc] of s.scenarios.entries()) {
     for (const id of dup(sc.events.map((ev) => ev.id)))
       out.push(`${sc.title}: event id "${id}" is used twice.`);
     for (const id of Object.keys(sc.opening))
@@ -86,10 +89,14 @@ export function checkSandbox(s: SandboxState): string[] {
         for (const p of lines)
           if (!accounts.get(id)!.has(p.accountId))
             out.push(`${n}: ${id} posts to unknown account "${p.accountId}".`);
-        const dr = lines.filter((p) => p.side === 'dr').reduce((t, p) => t + p.amount, 0);
-        const cr = lines.filter((p) => p.side === 'cr').reduce((t, p) => t + p.amount, 0);
+        // Compared at one scale, so $1.23 (scale 2) balances $1.2300 (scale 4).
+        const at = mem.scenarios[si]!.events[i]!.lines[id]!;
+        const dr = at.filter((p) => p.side === 'dr').reduce((t, p) => t + p.amount, 0);
+        const cr = at.filter((p) => p.side === 'cr').reduce((t, p) => t + p.amount, 0);
         if (lines.length && dr !== cr)
-          out.push(`${n}: ${id}'s entry doesn't balance (debits ${dr} ≠ credits ${cr}, in cents).`);
+          out.push(
+            `${n}: ${id}'s entry doesn't balance (debits ${formatUnits(dr, unit)} ≠ credits ${formatUnits(cr, unit)}).`,
+          );
         if (ev.none?.includes(id)) out.push(`${n}: ${id} has lines but is also marked "none".`);
       }
       for (const id of ev.none ?? [])

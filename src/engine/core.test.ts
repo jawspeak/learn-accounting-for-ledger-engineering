@@ -155,7 +155,7 @@ describe('URL codec', () => {
       {
         id: 'you',
         name: 'You',
-        accounts: [{ id: 'cash', name: 'Cash', type: 'asset' }],
+        accounts: [{ id: 'cash', name: 'Cash', type: 'asset', scale: 2 }],
         showBalanceSheets: true,
         columnOrder: ['cash'],
       },

@@ -5,6 +5,7 @@ import { z } from 'zod';
 import { schemas, type SandboxState } from '@contracts';
 import { EXAMPLES } from '../../content/sandbox-examples';
 import { checkSandbox, exportFileName, parseSandboxFile } from './fileFormat';
+import { fromFile } from './money';
 import { eventParts, persistable, scenarioStatus } from './model';
 
 const pub = (f: string) => resolve(__dirname, '../../public', f);
@@ -44,7 +45,7 @@ describe('import: located errors', () => {
     ev.none = ['bank'];
     expect(checkSandbox(s)).toEqual([
       'Borrow, buy a cart, sell coffee E1: cart posts to unknown account "cash".',
-      "Borrow, buy a cart, sell coffee E1: bank's entry doesn't balance (debits 200001 ≠ credits 200000, in cents).",
+      "Borrow, buy a cart, sell coffee E1: bank's entry doesn't balance (debits $2,000.01 ≠ credits $2,000).",
       'Borrow, buy a cart, sell coffee E1: bank has lines but is also marked "none".',
     ]);
   });
@@ -57,8 +58,8 @@ describe('the published docs and example (public/) match the code', () => {
     if (!r.ok) return;
     expect(checkSandbox(r.state)).toEqual([]);
     r.state.scenarios.forEach((_, si) => {
-      expect(scenarioStatus(r.state, si)).toBe('ok');
-      for (const parts of eventParts(r.state, si))
+      expect(scenarioStatus(fromFile(r.state), si)).toBe('ok');
+      for (const parts of eventParts(fromFile(r.state), si))
         expect(parts.map((p) => p.part)).not.toContain('todo');
     });
   });
@@ -91,7 +92,7 @@ describe('the published docs and example (public/) match the code', () => {
     const scenario = shape.scenarios.element.shape;
     const event = scenario.events.element.shape;
     const account = Object.keys(
-      (schemas.accountSchema as unknown as { shape: object }).shape ?? {},
+      (schemas.sandboxAccountSchema as unknown as { shape: object }).shape ?? {},
     );
     const keys = [
       ...Object.keys(shape),

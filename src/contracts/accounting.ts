@@ -43,6 +43,9 @@ export interface Account {
   number?: string;
   /** Sandbox: short free-form tags for discussion ("GL Acct", "review"…), shown beside the account everywhere. */
   tags?: string[];
+  /** Sandbox: decimal places for this account's amounts (2 = cents), fixed when it's created. Required in Sandbox
+   *  files, where each amount is an integer at its account's scale (scale 4: 12345 = $1.2345). */
+  scale?: number;
 }
 
 export interface EntityCoA {

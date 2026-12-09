@@ -1,7 +1,14 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { engine } from '@engine';
 import { EXAMPLES } from '../../content/sandbox-examples';
-import { Sandbox, emptyState, persistable, type SandboxState, type SandboxView } from '../sandbox';
+import {
+  Sandbox,
+  emptyState,
+  fromFile,
+  persistable,
+  type SandboxState,
+  type SandboxView,
+} from '../sandbox';
 import { href, parseHash, replaceHash } from './router';
 
 /** Debounce for writing state into the URL. */
@@ -22,7 +29,9 @@ interface Board {
 
 function load(data: string | undefined, key: number): Board {
   if (!data) return { state: emptyState(), key, invalidLink: false };
-  const state = engine.decodeSandbox(data);
+  const decoded = engine.decodeSandbox(data);
+  // A link holds amounts at each account's scale; in memory they share one (see the Sandbox's money.tsx).
+  const state = decoded && fromFile(decoded);
   return state
     ? { state, key, invalidLink: false }
     : { state: emptyState(), key, invalidLink: true };

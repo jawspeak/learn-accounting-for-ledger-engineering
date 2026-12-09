@@ -17,6 +17,7 @@ import type {
   TransactionRow,
 } from '@contracts';
 import { engine } from '@engine';
+import { DEFAULT_SCALE, scaleOf, toFile } from './money';
 
 export const ACCOUNT_TYPES: { type: AccountType; label: string }[] = [
   { type: 'asset', label: 'Asset' },
@@ -335,12 +336,14 @@ export function addAccount(
   type: AccountType,
   contraOf?: AccountId,
   number?: string,
+  /** Decimal places for its amounts (2 = cents); fixed once the account exists. */
+  scale = DEFAULT_SCALE,
 ): { entity: EntityBooks; id: AccountId } {
   const id = uniqueId(
     name,
     e.accounts.map((a) => a.id),
   );
-  const account: Account = { id, name, type };
+  const account: Account = { id, name, type, scale };
   if (number?.trim()) account.number = number.trim();
   const candidates = contraCandidates(e.accounts, type);
   if (candidates.length)
@@ -360,6 +363,11 @@ export function updateAccount(
   if (patch.name !== undefined && !patch.name.trim()) {
     patch = { ...patch };
     delete patch.name;
+  }
+  // An account's scale is fixed when it's created.
+  if ('scale' in patch) {
+    patch = { ...patch };
+    delete patch.scale;
   }
   const accounts = e.accounts.map((a) => {
     if (a.id !== id) return a;
@@ -463,12 +471,16 @@ export function setLineAccount(
   ri: number,
   li: number,
   accountId: AccountId,
+  /** The Sandbox's unit (see money.tsx): an amount finer than the new account's scale is rounded to it. */
+  unit = DEFAULT_SCALE,
 ): EntityBooks {
-  const type = e.accounts.find((a) => a.id === accountId)?.type;
+  const account = e.accounts.find((a) => a.id === accountId);
+  const type = account?.type;
+  const step = 10 ** Math.max(0, unit - scaleOf(account));
   return updateLines(e, ri, (ps) =>
     ps.map((p, j) => {
       if (j !== li) return p;
-      const next: Posting = { ...p, accountId };
+      const next: Posting = { ...p, accountId, amount: Math.round(p.amount / step) * step };
       if (type) next.chosenType = type;
       else delete next.chosenType;
       return next;
@@ -565,7 +577,8 @@ export function entryCheck(r: TransactionRow): EntryCheck {
  */
 export function persistable(s: SandboxState): SandboxState {
   const known = new Map(s.entities.map((e) => [e.id, new Set(e.accounts.map((a) => a.id))]));
-  return {
+  // Amounts go back to each account's scale (see money.tsx).
+  return toFile({
     ...s,
     scenarios: s.scenarios.map((sc) => ({
       ...sc,
@@ -583,7 +596,7 @@ export function persistable(s: SandboxState): SandboxState {
         return { ...ev, lines };
       }),
     })),
-  };
+  });
 }
 
 /**
@@ -602,7 +615,8 @@ export function stateFromBooks(
       const def: SandboxEntity = {
         id: b.id,
         name: b.name,
-        accounts: [...b.accounts],
+        // Every account has a scale (2 = cents unless the builder says otherwise).
+        accounts: b.accounts.map((a) => ({ ...a, scale: scaleOf(a) })),
         showBalanceSheets: b.showBalanceSheets,
       };
       if (b.columnOrder) def.columnOrder = b.columnOrder;

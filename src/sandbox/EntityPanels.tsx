@@ -4,8 +4,8 @@ import { createContext, Fragment, useContext, useId, useState } from 'react';
 import type { Account, AccountId, AccountType, EntityBooks } from '@contracts';
 import { engine } from '@engine';
 import { accountLabel, useShowCodes } from './codes';
+import { DEFAULT_SCALE, ScaleSelect, scaleHint, scaleOf, useMoney } from './money';
 import { TagChips, TagsInput } from './tags';
-import { formatDollars, parseDollars } from '../components/builder/model';
 import {
   ACCOUNT_TYPES,
   addAccount,
@@ -40,6 +40,7 @@ export function EntitySummaryLine({
   summary: ReturnType<typeof summarize>;
   rows: number;
 }) {
+  const money = useMoney();
   const eq = summary.equation;
   const bad = summary.unbalancedRows;
   return (
@@ -51,8 +52,8 @@ export function EntitySummaryLine({
           : `Unbalanced entr${bad.length > 1 ? 'ies' : 'y'}: ${bad.join(', ')}`}
       </span>
       <span>
-        <Mark ok={eq.balanced} /> A = L + E: {formatDollars(eq.assets)} {eq.balanced ? '=' : '≠'}{' '}
-        {formatDollars(eq.liabilities)} + {formatDollars(eq.equity)}
+        <Mark ok={eq.balanced} /> A = L + E: {money.fmt(eq.assets)} {eq.balanced ? '=' : '≠'}{' '}
+        {money.fmt(eq.liabilities)} + {money.fmt(eq.equity)}
       </span>
       {summary.opening && !summary.opening.balanced && (
         <span className="sbx-err">Opening balances don’t satisfy A = L + E</span>
@@ -180,6 +181,7 @@ export function AccountsEditor({
   const [type, setType] = useState<AccountType>('asset');
   const [contraOf, setContraOf] = useState<AccountId>();
   const [number, setNumber] = useState('');
+  const [scale, setScale] = useState(DEFAULT_SCALE);
   const show = useShowCodes();
   const manual = isManualOrder(entity);
   // Section headings only in the balance-sheet (Auto) order.
@@ -198,7 +200,7 @@ export function AccountsEditor({
   const add = () => {
     const n = name.trim();
     if (!n) return;
-    onChange(addAccount(entity, n, type, contraOf, number).entity);
+    onChange(addAccount(entity, n, type, contraOf, number, scale).entity);
     setName('');
     setNumber('');
     setContraOf(undefined);
@@ -218,6 +220,9 @@ export function AccountsEditor({
               {show && <th scope="col">GL number</th>}
               <th scope="col">Name</th>
               <th scope="col">Type</th>
+              <th scope="col" title="Decimal places for the account's amounts (fixed)">
+                Scale
+              </th>
               <th scope="col">Tags</th>
               <th scope="col">
                 <span className="sr-only">Actions</span>
@@ -229,7 +234,7 @@ export function AccountsEditor({
               <Fragment key={a.id}>
                 {sections && (i === 0 || sectionOf(listed[i - 1]!.type) !== sectionOf(a.type)) && (
                   <tr className="sbx-section-row">
-                    <th scope="rowgroup" colSpan={show ? 5 : 4}>
+                    <th scope="rowgroup" colSpan={show ? 6 : 5}>
                       {SECTION_LABEL[sectionOf(a.type)]}
                     </th>
                   </tr>
@@ -284,6 +289,12 @@ export function AccountsEditor({
                         ({a.equityGroup === 'retained' ? 'retained' : 'paid-in'})
                       </span>
                     )}
+                  </td>
+                  <td
+                    className="sbx-scale"
+                    title={`${scaleHint(scaleOf(a))} — fixed when the account was created`}
+                  >
+                    {scaleOf(a)}
                   </td>
                   <td>
                     <TagsInput
@@ -373,6 +384,7 @@ export function AccountsEditor({
         >
           <TypeOptions accounts={entity.accounts} />
         </select>
+        <ScaleSelect value={scale} onChange={setScale} />
         <ContraParentSelect
           label="New account reduces"
           accounts={entity.accounts}
@@ -417,6 +429,7 @@ export function OpeningEditor({
   onChange(e: EntityBooks): void;
 }) {
   const show = useShowCodes();
+  const money = useMoney();
   if (entity.accounts.length === 0) return <p className="note">Add accounts first.</p>;
   const amountOf = (id: string) => entity.opening?.lines.find((l) => l.accountId === id)?.amount;
   const accounts = orderedAccounts(entity);
@@ -435,6 +448,7 @@ export function OpeningEditor({
         <OpeningInput
           label={`Opening balance for ${a.name}`}
           cents={amountOf(a.id)}
+          scale={scaleOf(a)}
           onCents={(c) => onChange(setOpening(entity, a.id, c))}
         />
       </td>
@@ -443,15 +457,15 @@ export function OpeningEditor({
   const total = (label: string, cents: number) => (
     <tr className="sbx-bs-total">
       <th scope="row">{label}</th>
-      <td className="sbx-bs-amt">{formatDollars(cents)}</td>
+      <td className="sbx-bs-amt">{money.fmt(cents)}</td>
     </tr>
   );
   const pnl = [...inGroup('revenue'), ...inGroup('expenses')];
   return (
     <div>
       <p className="note">
-        The opening balance sheet: each account on its normal side (cents allowed; negative =
-        abnormal). Blank or 0 means no opening balance.
+        The opening balance sheet: each account on its normal side (as many decimals as its scale;
+        negative = abnormal). Blank or 0 means no opening balance.
       </p>
       {/* A balance sheet in report form: Assets, then Liabilities and Equity, each with its total. */}
       <table className="sbx-bs">
@@ -501,7 +515,7 @@ export function OpeningEditor({
               <Mark ok={eq.balanced} /> A = L + E
               {eq.balanced
                 ? ''
-                : ` — off by ${formatDollars(Math.abs(eq.assets - eq.liabilities - eq.equity))}`}
+                : ` — off by ${money.fmt(Math.abs(eq.assets - eq.liabilities - eq.equity))}`}
             </td>
           </tr>
         </tfoot>
@@ -523,20 +537,24 @@ export function OpeningEditor({
 function OpeningInput({
   label,
   cents,
+  scale,
   onCents,
 }: {
   label: string;
   cents?: number;
+  /** The account's decimal places: what can be typed, and how it's shown. */
+  scale: number;
   onCents(c: number | null): void;
 }) {
+  const money = useMoney();
   const [draft, setDraft] = useState<string | null>(null);
-  const rest = cents === undefined ? '' : String(cents / 100);
+  const rest = cents === undefined ? '' : money.input(cents);
   return (
     <input
       aria-label={label}
       inputMode="decimal"
       size={9}
-      title={cents === undefined ? undefined : formatDollars(cents)}
+      title={cents === undefined ? undefined : money.fmt(cents, scale)}
       value={draft ?? rest}
       onFocus={() => setDraft(rest)}
       onBlur={() => setDraft(null)}
@@ -546,7 +564,7 @@ function OpeningInput({
           setDraft('');
           return onCents(null);
         }
-        const c = parseDollars(raw, { allowNegative: true, allowCents: true });
+        const c = money.parse(raw, scale, true);
         if (c === null) return;
         setDraft(raw);
         if (raw.trim() !== '-') onCents(c);

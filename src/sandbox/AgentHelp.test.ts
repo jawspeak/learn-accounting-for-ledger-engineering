@@ -8,7 +8,7 @@ describe('agent prompt', () => {
     const p = agentPrompt(href);
     for (const f of ['sandbox-format.md', 'sandbox.schema.json', 'sandbox-example.json'])
       expect(p).toContain(`https://example.org/course/${f}`);
-    expect(p).toMatch(/cents/);
+    expect(p).toMatch(/"scale"/);
     expect(p).toMatch(/"none"/);
     expect(p).toMatch(/Import/);
   });

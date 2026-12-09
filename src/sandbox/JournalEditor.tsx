@@ -2,8 +2,8 @@ import { useState, useSyncExternalStore } from 'react';
 import type { Account, AccountType, EntityBooks, EventRow, Posting, Side } from '@contracts';
 import { engine } from '@engine';
 import { AmountInput } from '../components/builder/AmountInput';
-import { formatDollars } from '../components/builder/model';
 import { useScrollToAt } from '../lib/useScrollToAt';
+import { DEFAULT_SCALE, ScaleSelect, codecFor, scaleOf, useMoney, zeroAt } from './money';
 import {
   addAccount,
   addEntry,
@@ -153,6 +153,7 @@ export function JournalEditor({
   const accounts = orderedAccounts(e);
   const narrow = useNarrow();
   const show = useShowCodes();
+  const money = useMoney();
 
   /** "+ Line": a new line, on the side that's short (type in the other column to switch it). */
   const addLineButton = (ri: number, n: number) => (
@@ -228,7 +229,7 @@ export function JournalEditor({
       value={p.accountId}
       onChange={(ev) => {
         if (ev.target.value === NEW) setCreating(`${ri}:${li}`);
-        else onChange(setLineAccount(e, ri, li, ev.target.value));
+        else onChange(setLineAccount(e, ri, li, ev.target.value, money.unit));
       }}
     >
       <option value="">Choose an account…</option>
@@ -389,8 +390,8 @@ export function JournalEditor({
                           </>
                         ) : (
                           <>
-                            <span aria-hidden="true">✗</span> Debits {formatDollars(t.dr)} ≠ credits{' '}
-                            {formatDollars(t.cr)}
+                            <span aria-hidden="true">✗</span> Debits {money.fmt(t.dr)} ≠ credits{' '}
+                            {money.fmt(t.cr)}
                           </>
                         )}
                       </span>
@@ -444,9 +445,16 @@ export function JournalEditor({
                           <NewAccountForm
                             entity={e}
                             onCancel={() => setCreating(null)}
-                            onCreate={(name, type) => {
-                              const { entity, id } = addAccount(e, name, type);
-                              onChange(setLineAccount(entity, ri, li, id));
+                            onCreate={(name, type, number, scale) => {
+                              const { entity, id } = addAccount(
+                                e,
+                                name,
+                                type,
+                                undefined,
+                                number,
+                                scale,
+                              );
+                              onChange(setLineAccount(entity, ri, li, id, money.unit));
                               setCreating(null);
                             }}
                           />
@@ -462,7 +470,16 @@ export function JournalEditor({
                               aria-label={`${line} ${s === 'dr' ? 'debit' : 'credit'}`}
                               allowCents
                               formatAtRest
-                              placeholder={p.side === s && p.amount === 0 ? '$0.00' : ''}
+                              // Typed and shown at the line's account's scale (2 decimals until one is chosen).
+                              codec={codecFor(
+                                money,
+                                scaleOf(accounts.find((a) => a.id === p.accountId)),
+                              )}
+                              placeholder={
+                                p.side === s && p.amount === 0
+                                  ? zeroAt(scaleOf(accounts.find((a) => a.id === p.accountId)))
+                                  : ''
+                              }
                               cents={p.side === s ? p.amount : 0}
                               onCentsChange={(c) => onChange(setLineAmount(e, ri, li, c, s))}
                             />
@@ -528,12 +545,13 @@ function NewAccountForm({
   onCancel,
 }: {
   entity: EntityBooks;
-  onCreate(name: string, type: AccountType, number?: string): void;
+  onCreate(name: string, type: AccountType, number: string, scale: number): void;
   onCancel(): void;
 }) {
   const [name, setName] = useState('');
   const [type, setType] = useState<AccountType>('asset');
   const [number, setNumber] = useState('');
+  const [scale, setScale] = useState(DEFAULT_SCALE);
   const show = useShowCodes();
   return (
     <form
@@ -541,7 +559,7 @@ function NewAccountForm({
       aria-label="New account"
       onSubmit={(ev) => {
         ev.preventDefault();
-        if (name.trim()) onCreate(name.trim(), type, number);
+        if (name.trim()) onCreate(name.trim(), type, number, scale);
       }}
     >
       {/* Focus moves here on purpose: the learner just chose "New account…" from the list. */}
@@ -561,6 +579,7 @@ function NewAccountForm({
         {/* Contra types only when there's something to reduce (the parent is picked; change it in Accounts). */}
         <TypeOptions accounts={entity.accounts} />
       </select>
+      <ScaleSelect value={scale} onChange={setScale} />
       {show && (
         <input
           aria-label="New account GL number"

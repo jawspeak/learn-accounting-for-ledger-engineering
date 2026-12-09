@@ -42,6 +42,7 @@ Export / Import), so a person or an agent can write one by hand and open it in t
   "id": "checking", // unique within the entity; referenced by postings and opening balances
   "name": "Cash: Checking",
   "type": "asset", // see the table below
+  "scale": 2, // required: decimal places for this account's amounts (0–8; 2 = cents), fixed once created
   "number": "1010", // optional: a GL account number, any format
   "tags": ["GL Acct", "review"], // optional: short free-form tags for discussion (shown as their first 10 characters)
   "subtitle": "At First Example Bank", // optional: a short second line (the Grid's "Label")
@@ -79,8 +80,9 @@ Export / Import), so a person or an agent can write one by hand and open it in t
 }
 ```
 
-**Opening balances** are amounts in **cents**, each on the account's **normal side** (a positive number); a negative
-number is an abnormal balance. They should satisfy A = L + E.
+**Opening balances** are integers at the account's **scale** (see [Amounts and scale](#amounts-and-scale)), each on
+the account's **normal side** (a positive number); a negative number is an abnormal balance. They should satisfy
+A = L + E.
 
 ### Event — one thing that happens, in every entity's books
 
@@ -104,7 +106,7 @@ number is an abnormal balance. They should satisfy A = L + E.
 ```
 
 A **line** (posting) is `{ "accountId", "side": "dr" | "cr", "amount" }`, where `amount` is a **positive integer
-number of cents** (`$2,000.00` → `200000`).
+at the account's scale** (scale 2: `$2,000.00` → `200000`).
 
 For every event, each entity is in exactly one state:
 
@@ -113,10 +115,25 @@ For every event, each entity is in exactly one state:
 - **Still to do** — neither. The Sandbox flags this ("…'s side is missing", ✗ on the scenario) so the other side of
   an event isn't forgotten. In a finished file, every entity should be in `lines` or `none` for every event.
 
+## Amounts and scale
+
+Every account has a **scale**: how many decimal places its amounts have. Every amount in the file — a line or an
+opening balance — is an **integer at its account's scale**:
+
+| `scale`                | Smallest amount | `$1.00` is | `100` means | `12345` means |
+| ---------------------- | --------------- | ---------- | ----------- | ------------- |
+| `0`                    | $1              | `1`        | $100        | $12,345       |
+| `2` (cents, the usual) | $0.01           | `100`      | $1.00       | $123.45       |
+| `4`                    | $0.0001         | `10000`    | $0.0100     | $1.2345       |
+
+An entry balances when its debits equal its credits **as amounts**, across scales: Dr `123` on a scale-2 account
+($1.23) balances Cr `12300` on a scale-4 account ($1.2300). In the Sandbox you type decimals ("1.2345"), limited to
+the account's scale; a scale is chosen when the account is created and can't be changed.
+
 ## Rules the Sandbox checks
 
 The file **won't import** unless it matches the schema: `v` is 3, the required fields are there, types are valid,
-amounts are integers (lines: > 0), and contra accounts name a `contraOf`. The error says where, e.g.
+every account has a `scale` (0–8), amounts are integers (lines: > 0), and contra accounts name a `contraOf`. The error says where, e.g.
 `scenarios[0].events[1].lines.cart[0].amount: Too small: expected number to be >0`.
 
 It **imports with warnings** when (fix these — they're almost always mistakes):
@@ -138,5 +155,6 @@ It **imports with warnings** when (fix these — they're almost always mistakes)
   transfer between two accounts at the _same_ bank moves no reserves.
 - **Accounts are per entity and shared by its scenarios**: define each account once, on its entity, and post to it
   from any scenario.
-- **Amounts are cents**, sides are `"dr"` / `"cr"`, and an entry's debits must equal its credits.
+- **Amounts are integers at each account's scale** (`"scale": 2` = cents unless there's a reason for finer, such as
+  unit prices, FX or interest accruals), sides are `"dr"` / `"cr"`, and an entry's debits must equal its credits.
 - Start from [`sandbox-example.json`](sandbox-example.json) and change it, or export a Sandbox and edit the file.
