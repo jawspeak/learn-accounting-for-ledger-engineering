@@ -698,3 +698,28 @@ textarea.is-invalid {
   font-size: 0.85em;
   white-space: nowrap;
 }
+
+/* The menu's Print section: what to print (scenarios, entities), then Print…. */
+.sbx-menu-print {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  margin-top: var(--space-1);
+  padding: 0.5rem 0.5rem 0.35rem;
+  border-top: 1px solid var(--border);
+}
+.sbx-menu-print p {
+  margin: 0;
+}
+.sbx-menu-print-field {
+  display: grid;
+  grid-template-columns: 5.5rem 1fr;
+  align-items: center;
+  color: var(--muted);
+}
+.sbx-menu-print-field select {
+  color: var(--fg);
+}
+.sbx-menu-print .btn {
+  align-self: flex-start;
+}

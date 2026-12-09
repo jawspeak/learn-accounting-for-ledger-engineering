@@ -124,7 +124,7 @@ test('the Sandbox menu points agents to the format, and copies a prompt for them
   w.assertClean();
 });
 
-test('Print… prints the books under a heading, without the app or the controls', async ({
+test('Print… prints every scenario and entity in sections, without the app or the controls', async ({
   page,
 }) => {
   const w = watchErrors(page);
@@ -132,27 +132,53 @@ test('Print… prints the books under a heading, without the app or the controls
   await page.getByRole('button', { name: 'Sandbox menu' }).click();
   await page.getByLabel('Example scenarios:').selectOption('fbo');
   await page.getByRole('button', { name: 'Yes, replace' }).click();
-  // The menu item opens the browser's print dialog.
+  // The menu's Print… opens the browser's print dialog.
   await page.evaluate(() => {
     (window as unknown as { printed: number }).printed = 0;
     window.print = () => void (window as unknown as { printed: number }).printed++;
   });
   await page.getByRole('button', { name: 'Sandbox menu' }).click();
-  await page.getByRole('button', { name: 'Print…' }).click();
+  const print = page.getByRole('group', { name: 'Print' });
+  await expect(print.getByLabel('Scenarios')).toHaveValue('all');
+  await expect(print.getByLabel('Entities')).toHaveValue('all');
+  await print.getByRole('button', { name: 'Print…' }).click();
   await expect
     .poll(() => page.evaluate(() => (window as unknown as { printed: number }).printed))
     .toBe(1);
 
+  // Printing (⌘P too): the print-only books, a section per scenario, each with every entity.
   await page.emulateMedia({ media: 'print' });
+  await page.evaluate(() => window.dispatchEvent(new Event('beforeprint')));
   const head = page.locator('.sbx-print-head');
   await expect(head).toBeVisible();
   await expect(head).toContainText('Zap — a wallet on an FBO account');
-  await expect(head).toContainText('Journal · S1 Alice tops up $50 · Zap');
+  await expect(head).toContainText('Journal · All scenarios · All entities');
+  const scenarios = page.locator('.sbx-pb-scenario');
+  await expect(scenarios).toHaveCount(3);
+  await expect(scenarios.nth(1).locator('h2')).toContainText('S2 Alice pays Bob $20 in Zap');
+  await expect(scenarios.nth(1).locator('.sbx-pb-entity h3')).toHaveText([
+    'Zap',
+    'First Example Bank',
+    'Bob’s Bank',
+  ]);
+  await expect(page.locator('.sbx-screen-books')).toBeHidden();
   await expect(page.locator('.app-header')).toBeHidden();
   await expect(page.getByRole('tablist', { name: 'Scenarios' })).toBeHidden();
-  await expect(page.getByRole('button', { name: 'Add entry' })).toBeHidden();
-  await expect(page.locator('.jx-sheet')).toBeVisible();
+  await expect(page.locator('.jx-add-entry').first()).toBeHidden();
+  await page.evaluate(() => window.dispatchEvent(new Event('afterprint')));
   await page.emulateMedia({ media: 'screen' });
+  await expect(page.locator('.sbx-print-books')).toHaveCount(0);
   await expect(head).toBeHidden();
+
+  // Just the current scenario and entity.
+  await page.getByRole('button', { name: 'Sandbox menu' }).click();
+  await print.getByLabel('Scenarios').selectOption('current');
+  await print.getByLabel('Entities').selectOption('current');
+  await page.keyboard.press('Escape');
+  await page.evaluate(() => window.dispatchEvent(new Event('beforeprint')));
+  await expect(head).toContainText('Journal · S1 Alice tops up $50 · Zap');
+  await expect(scenarios).toHaveCount(1);
+  await expect(page.locator('.sbx-pb-entity')).toHaveCount(1);
+  await page.evaluate(() => window.dispatchEvent(new Event('afterprint')));
   w.assertClean();
 });

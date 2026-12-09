@@ -1,9 +1,11 @@
 /* ---------- Printing the Sandbox (see print.ts) ----------
-   Prints what the view shows — the Journal or the Grid for the selected entity, or every entity's T-accounts —
-   under a heading (title · view · scenario · entity · date). The app around it and every editing control go;
-   inputs read as plain text; open panels (Chart of accounts, Accounts, Opening balances) print, closed ones don't. */
+   Prints the view's books in the print scope (the menu's Print scenarios / Print entities: all, or the current
+   one) under a heading (title · view · scope · date): a section per scenario, its story, then each entity's
+   Journal or Grid under its name, or every entity's T-accounts. Each scenario starts a page. The app and every editing control go; inputs read as plain text; the Chart of accounts prints
+   if it's open. */
 
-.sbx-print-head {
+.sbx-print-head,
+.sbx-print-books {
   display: none;
 }
 
@@ -63,6 +65,49 @@
     color: var(--muted);
     font-size: 9pt;
   }
+  /* The screen's books give way to the printed ones. */
+  .sbx:has(.sbx-print-books) .sbx-screen-books {
+    display: none;
+  }
+  .sbx-print-books {
+    display: block;
+  }
+  .sbx-pb-scenario + .sbx-pb-scenario {
+    break-before: page;
+  }
+  .sbx-pb-scenario-head {
+    margin-bottom: 0.75rem;
+    break-after: avoid;
+  }
+  .sbx-pb-scenario-head h2 {
+    margin: 0 0 0.25rem;
+    font-size: 13pt;
+  }
+  .sbx-pb-entity {
+    margin-bottom: 1.25rem;
+  }
+  .sbx-pb-entity h3 {
+    margin: 0 0 0.2rem;
+    padding-top: 0.4rem;
+    border-top: 1.5px solid var(--fg);
+    font-size: 11.5pt;
+  }
+  /* T-accounts' entities under the same small heading and rule as the Journal's and Grid's. */
+  .sbx-print-books .lv-entity {
+    border-top: 1.5px solid var(--fg);
+    padding-top: 0.4rem;
+  }
+  .sbx-print-books .lv-entity-head h2 {
+    margin: 0;
+    font-size: 11.5pt;
+  }
+  /* An entity's Journal or Grid on one page when it fits: its name stays with its books. */
+  .is-view-journal .sbx-pb-entity {
+    break-inside: avoid;
+  }
+  .is-view-grid .sbx-pb-entity {
+    break-inside: avoid;
+  }
   .sbx-print-story {
     margin-top: 0.35rem;
     font-size: 9.5pt;
@@ -92,6 +137,7 @@
   .sbx .lv-entity-head .sbx-check,
   .sbx .lv-edit,
   .sbx .jx-add-entry,
+  .sbx .jx-none button,
   .sbx .jx-add,
   .sbx .jx-new,
   .sbx .sh-below,
@@ -131,12 +177,6 @@
   .sbx .jx-tools-cell > * {
     visibility: hidden;
   }
-  /* Paper has room: one-line story summaries wrap instead of trailing off. */
-  .sbx .sbx-allsc-story {
-    white-space: normal;
-    overflow: visible;
-    text-overflow: clip;
-  }
   .sbx ::placeholder,
   .sbx .sbx-tags-empty {
     color: transparent;
@@ -167,10 +207,6 @@
   .sbx .lv-entity + .lv-entity {
     border-top: 1.5px solid var(--fg);
     padding-top: 0.5rem;
-  }
-  /* Each scenario (the Journal's All scenarios) on one page when it fits — its heading stays with its entries. */
-  .sbx .sbx-allsc {
-    break-inside: avoid;
   }
   /* An entity's name, checks and entry key stay with its first T's. */
   .sbx .lv-entity-head,

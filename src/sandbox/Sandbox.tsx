@@ -37,7 +37,7 @@ import { SandboxLink, SandboxNavProvider, type SandboxNav, type SandboxView } fr
 import { AccountsEditor, AccountUsage, EntitySummaryLine, OpeningEditor } from './EntityPanels';
 import { SafeMarkdown } from './safeMarkdown';
 import { VIEW_NAME, ViewSwitch } from './ViewSwitch';
-import { printSandbox, usePrintPrep } from './print';
+import { DEFAULT_PRINT_SCOPE, printSandbox, usePrintPrep, type PrintScope } from './print';
 import './sandbox.css';
 import './grid/sheet.css';
 import './print.css';
@@ -128,7 +128,9 @@ export function Sandbox({
   /** Journal: this scenario only, or every scenario one after another (for the selected entity). */
   const [allScenarios, setAllScenarios] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
-  usePrintPrep();
+  const printing = usePrintPrep();
+  /** What Print… (and ⌘P) prints: every scenario and entity, or the current ones. */
+  const [printScope, setPrintScope] = useState<PrintScope>(DEFAULT_PRINT_SCOPE);
 
   const si = clamp(scenario, state.scenarios.length);
   const ei = clamp(entity, state.entities.length);
@@ -272,16 +274,12 @@ export function Sandbox({
             <PrintHead
               title={state.title}
               view={view}
-              scenario={
-                view === 'journal' && allScenarios && state.scenarios.length > 1
+              scenario={printScope.scenarios === 'all' ? null : scenarioLabel(state, si)}
+              entity={
+                !oneEntityView || printScope.entities === 'all'
                   ? null
-                  : {
-                      number: scenarioNumber(si),
-                      title: sc.title || `Scenario ${si + 1}`,
-                      text: sc.text,
-                    }
+                  : entityLabel(current, showCodes, `Entity ${ei + 1}`)
               }
-              entity={oneEntityView ? entityLabel(current, showCodes, `Entity ${ei + 1}`) : null}
             />
             {/* One line: the title, the host's tools (Copy link), and a menu for the occasional actions. */}
             <div className="sbx-head">
@@ -350,16 +348,6 @@ export function Sandbox({
                     </button>
                     <button
                       type="button"
-                      title="Print this view, or save it as a PDF from the print dialog"
-                      onClick={() => {
-                        close();
-                        printSandbox();
-                      }}
-                    >
-                      Print…
-                    </button>
-                    <button
-                      type="button"
                       title="Open a .json Sandbox file — exported here, or written by you or an agent"
                       onClick={() => {
                         close();
@@ -368,6 +356,56 @@ export function Sandbox({
                     >
                       Import
                     </button>
+                    <div className="sbx-menu-print" role="group" aria-label="Print">
+                      <p className="sbx-menu-heading">Print or save as PDF</p>
+                      {state.scenarios.length > 1 && (
+                        <label className="sbx-menu-print-field">
+                          Scenarios
+                          <select
+                            value={printScope.scenarios}
+                            onChange={(e) =>
+                              setPrintScope((p) => ({
+                                ...p,
+                                scenarios: e.target.value as PrintScope['scenarios'],
+                              }))
+                            }
+                          >
+                            <option value="all">All {state.scenarios.length}</option>
+                            <option value="current">Just {scenarioLabel(state, si)}</option>
+                          </select>
+                        </label>
+                      )}
+                      {oneEntityView && state.entities.length > 1 && (
+                        <label className="sbx-menu-print-field">
+                          Entities
+                          <select
+                            value={printScope.entities}
+                            onChange={(e) =>
+                              setPrintScope((p) => ({
+                                ...p,
+                                entities: e.target.value as PrintScope['entities'],
+                              }))
+                            }
+                          >
+                            <option value="all">All {state.entities.length}</option>
+                            <option value="current">
+                              Just {entityLabel(current, showCodes, `Entity ${ei + 1}`)}
+                            </option>
+                          </select>
+                        </label>
+                      )}
+                      <button
+                        type="button"
+                        className="btn"
+                        title={`Print the ${VIEW_NAME[view]}, or save it as a PDF from the print dialog`}
+                        onClick={() => {
+                          close();
+                          printSandbox();
+                        }}
+                      >
+                        Print…
+                      </button>
+                    </div>
                     <AgentHelp
                       onCopied={(ok) => {
                         close();
@@ -590,144 +628,162 @@ export function Sandbox({
               <ChartOfAccounts state={state} scenario={si} />
             </details>
 
-            {/* ---- Entities and the views ---- */}
-            {oneEntityView && (
-              <EntityBar
-                uid={uid}
-                state={state}
-                sel={ei}
-                selectEntity={selectEntity}
-                addEntity={addEntity}
-                books={books}
-                setBooks={setBooks}
-                duplicateEntity={duplicateEntity}
-                confirmRemove={confirmRemoveEntity}
-                setConfirmRemove={setConfirmRemoveEntity}
-                removeEntity={removeEntity}
-                scenarioCount={state.scenarios.length}
-                showCodes={showCodes}
-                scope={
-                  view === 'journal' && state.scenarios.length > 1 ? (
-                    <span className="vs-order" role="group" aria-label="Scenarios shown">
-                      <span className="vs-order-label">Show</span>
-                      <button
-                        type="button"
-                        aria-pressed={!allScenarios}
-                        onClick={() => setAllScenarios(false)}
-                      >
-                        This scenario
-                      </button>
-                      <button
-                        type="button"
-                        aria-pressed={allScenarios}
-                        onClick={() => setAllScenarios(true)}
-                        title="Every scenario's journal for this entity, one after another"
-                      >
-                        All scenarios
-                      </button>
-                    </span>
-                  ) : null
-                }
-              />
-            )}
+            {/* ---- Entities and the views (on screen; printing prints PrintBooks instead) ---- */}
+            <div className="sbx-screen-books">
+              {oneEntityView && (
+                <EntityBar
+                  uid={uid}
+                  state={state}
+                  sel={ei}
+                  selectEntity={selectEntity}
+                  addEntity={addEntity}
+                  books={books}
+                  setBooks={setBooks}
+                  duplicateEntity={duplicateEntity}
+                  confirmRemove={confirmRemoveEntity}
+                  setConfirmRemove={setConfirmRemoveEntity}
+                  removeEntity={removeEntity}
+                  scenarioCount={state.scenarios.length}
+                  showCodes={showCodes}
+                  scope={
+                    view === 'journal' && state.scenarios.length > 1 ? (
+                      <span className="vs-order" role="group" aria-label="Scenarios shown">
+                        <span className="vs-order-label">Show</span>
+                        <button
+                          type="button"
+                          aria-pressed={!allScenarios}
+                          onClick={() => setAllScenarios(false)}
+                        >
+                          This scenario
+                        </button>
+                        <button
+                          type="button"
+                          aria-pressed={allScenarios}
+                          onClick={() => setAllScenarios(true)}
+                          title="Every scenario's journal for this entity, one after another"
+                        >
+                          All scenarios
+                        </button>
+                      </span>
+                    ) : null
+                  }
+                />
+              )}
 
-            {view === 'grid' && (
-              <p className="sh-notice sh-narrow-note">
-                The Grid is built for a wide desktop screen. On a small screen, the{' '}
-                <SandboxLink to={{ view: 'journal', entity: ei }}>Journal</SandboxLink> is easier to
-                use.
-              </p>
-            )}
+              {view === 'grid' && (
+                <p className="sh-notice sh-narrow-note">
+                  The Grid is built for a wide desktop screen. On a small screen, the{' '}
+                  <SandboxLink to={{ view: 'journal', entity: ei }}>Journal</SandboxLink> is easier
+                  to use.
+                </p>
+              )}
 
-            <AccountUsage.Provider value={usage}>
-              {oneEntityView ? (
-                <div
-                  id={`${uid}-panel`}
-                  role="tabpanel"
-                  aria-labelledby={`${uid}-tab-${ei}`}
-                  className="sh-panel"
-                >
-                  {view === 'journal' ? (
-                    <>
-                      {allScenarios ? (
-                        /* Every scenario's journal for this entity, one after another, each under its own
+              <AccountUsage.Provider value={usage}>
+                {oneEntityView ? (
+                  <div
+                    id={`${uid}-panel`}
+                    role="tabpanel"
+                    aria-labelledby={`${uid}-tab-${ei}`}
+                    className="sh-panel"
+                  >
+                    {view === 'journal' ? (
+                      <>
+                        {allScenarios ? (
+                          /* Every scenario's journal for this entity, one after another, each under its own
                        heading — still editable. Click a heading to make that scenario the current one. */
-                        state.scenarios.map((x, i) => {
-                          const st = scenarioStatus(state, i);
-                          return (
-                            <section
-                              key={`${epoch}:${x.id}:${current.id}`}
-                              className={`sbx-allsc${i === si ? ' is-current' : ''}`}
-                              aria-label={`${scenarioNumber(i)} ${x.title || `Scenario ${i + 1}`}`}
-                            >
-                              <h3 className="sbx-allsc-head">
-                                <button
-                                  type="button"
-                                  aria-current={i === si ? 'true' : undefined}
-                                  title="Make this the current scenario"
-                                  onClick={() => selectScenario(i)}
-                                >
-                                  <span className="sbx-sc-num">{scenarioNumber(i)}</span>
-                                  {st !== 'empty' && (
-                                    <span
-                                      className={`sbx-sc-status ${st === 'ok' ? 'is-ok' : 'is-bad'}`}
-                                      aria-hidden="true"
-                                    >
-                                      {st === 'ok' ? '✓' : '✗'}
+                          state.scenarios.map((x, i) => {
+                            const st = scenarioStatus(state, i);
+                            return (
+                              <section
+                                key={`${epoch}:${x.id}:${current.id}`}
+                                className={`sbx-allsc${i === si ? ' is-current' : ''}`}
+                                aria-label={`${scenarioNumber(i)} ${x.title || `Scenario ${i + 1}`}`}
+                              >
+                                <h3 className="sbx-allsc-head">
+                                  <button
+                                    type="button"
+                                    aria-current={i === si ? 'true' : undefined}
+                                    title="Make this the current scenario"
+                                    onClick={() => selectScenario(i)}
+                                  >
+                                    <span className="sbx-sc-num">{scenarioNumber(i)}</span>
+                                    {st !== 'empty' && (
+                                      <span
+                                        className={`sbx-sc-status ${st === 'ok' ? 'is-ok' : 'is-bad'}`}
+                                        aria-hidden="true"
+                                      >
+                                        {st === 'ok' ? '✓' : '✗'}
+                                      </span>
+                                    )}
+                                    {x.title || `Scenario ${i + 1}`}
+                                  </button>
+                                  {storyLine(x.text) && (
+                                    <span className="sbx-allsc-story note">
+                                      {storyLine(x.text)}
                                     </span>
                                   )}
-                                  {x.title || `Scenario ${i + 1}`}
-                                </button>
-                                {storyLine(x.text) && (
-                                  <span className="sbx-allsc-story note">{storyLine(x.text)}</span>
-                                )}
-                              </h3>
-                              <JournalEditor
-                                entity={booksOf(state, i, ei)}
-                                onChange={(b) => onChange(withBooks(state, i, ei, b))}
-                                at={i === si ? at : undefined}
-                                idPrefix={i === si ? '' : `s${i + 1}-`}
-                                hint={false}
-                                parts={partsFor(i)}
-                                self={ei}
-                              />
-                            </section>
-                          );
-                        })
-                      ) : (
-                        <JournalEditor
-                          key={`${epoch}:${sc.id}:${current.id}`}
-                          entity={books}
-                          onChange={setBooks}
-                          at={at}
-                          parts={partsFor(si)}
-                          self={ei}
-                        />
-                      )}
-                      <details className="sbx-panel">
-                        <summary>Accounts ({current.accounts.length})</summary>
-                        <AccountsEditor entity={books} onChange={setBooks} />
-                      </details>
-                      <details className="sbx-panel">
-                        <summary>
-                          Opening balances in this scenario
-                          {books.opening ? ` (${books.opening.lines.length})` : ''}
-                        </summary>
-                        <OpeningEditor entity={books} onChange={setBooks} />
-                      </details>
-                    </>
-                  ) : (
-                    <SheetGrid
-                      key={`${epoch}:${sc.id}:${current.id}`}
-                      entity={books}
-                      onChange={setBooks}
-                    />
-                  )}
-                </div>
-              ) : (
-                <LedgerView books={allBooks(state, si)} onBooksChange={setBooksAt} at={at} />
-              )}
-            </AccountUsage.Provider>
+                                </h3>
+                                <JournalEditor
+                                  entity={booksOf(state, i, ei)}
+                                  onChange={(b) => onChange(withBooks(state, i, ei, b))}
+                                  at={i === si ? at : undefined}
+                                  idPrefix={i === si ? '' : `s${i + 1}-`}
+                                  hint={false}
+                                  parts={partsFor(i)}
+                                  self={ei}
+                                />
+                              </section>
+                            );
+                          })
+                        ) : (
+                          <JournalEditor
+                            key={`${epoch}:${sc.id}:${current.id}`}
+                            entity={books}
+                            onChange={setBooks}
+                            at={at}
+                            parts={partsFor(si)}
+                            self={ei}
+                          />
+                        )}
+                        <details className="sbx-panel">
+                          <summary>Accounts ({current.accounts.length})</summary>
+                          <AccountsEditor entity={books} onChange={setBooks} />
+                        </details>
+                        <details className="sbx-panel">
+                          <summary>
+                            Opening balances in this scenario
+                            {books.opening ? ` (${books.opening.lines.length})` : ''}
+                          </summary>
+                          <OpeningEditor entity={books} onChange={setBooks} />
+                        </details>
+                      </>
+                    ) : (
+                      <SheetGrid
+                        key={`${epoch}:${sc.id}:${current.id}`}
+                        entity={books}
+                        onChange={setBooks}
+                      />
+                    )}
+                  </div>
+                ) : (
+                  <LedgerView books={allBooks(state, si)} onBooksChange={setBooksAt} at={at} />
+                )}
+              </AccountUsage.Provider>
+            </div>
+            {printing && (
+              <PrintBooks
+                state={state}
+                view={view}
+                scenarios={printScope.scenarios === 'all' ? state.scenarios.map((_, i) => i) : [si]}
+                entities={
+                  !oneEntityView || printScope.entities === 'all'
+                    ? state.entities.map((_, i) => i)
+                    : [ei]
+                }
+                showCodes={showCodes}
+                partsFor={partsFor}
+              />
+            )}
           </article>
         </UnitContext.Provider>
       </ShowCodes.Provider>
@@ -735,7 +791,11 @@ export function Sandbox({
   );
 }
 
-/** Printed only, above the books: what this is, which view, whose books, and when (see print.css). */
+/** "S1 Alice tops up $50". */
+const scenarioLabel = (state: SandboxState, i: number) =>
+  `${scenarioNumber(i)} ${state.scenarios[i]?.title || `Scenario ${i + 1}`}`;
+
+/** Printed only, above the books: what this is, which view, what's in it, and when (see print.css). */
 function PrintHead({
   title,
   view,
@@ -744,15 +804,15 @@ function PrintHead({
 }: {
   title?: string;
   view: SandboxView;
-  /** null: every scenario (the Journal's "All scenarios", each under its own heading). */
-  scenario: { number: string; title: string; text: string } | null;
-  /** null: every entity (T-accounts). */
+  /** null: every scenario. */
+  scenario: string | null;
+  /** null: every entity. */
   entity: string | null;
 }) {
   const printed = new Date().toLocaleDateString('en-US', { dateStyle: 'medium' });
   const meta = [
     VIEW_NAME[view],
-    scenario ? `${scenario.number} ${scenario.title}` : 'All scenarios',
+    scenario ?? 'All scenarios',
     entity ?? 'All entities',
     `Printed ${printed}`,
   ];
@@ -760,12 +820,87 @@ function PrintHead({
     <header className="sbx-print-head" aria-hidden="true">
       <h1>{title?.trim() || 'Untitled sandbox'}</h1>
       <p className="sbx-print-meta">{meta.join(' · ')}</p>
-      {scenario?.text.trim() && (
-        <div className="sbx-print-story">
-          <SafeMarkdown text={scenario.text} />
-        </div>
-      )}
     </header>
+  );
+}
+
+/**
+ * Printed only (rendered while printing): the books in the print scope, a section per scenario — its story, then
+ * each entity's Journal or Grid under its name and checks, or every entity's T-accounts. Not edited on paper, so
+ * edits here go nowhere.
+ */
+function PrintBooks({
+  state,
+  view,
+  scenarios,
+  entities,
+  showCodes,
+  partsFor,
+}: {
+  state: SandboxState;
+  view: SandboxView;
+  scenarios: number[];
+  entities: number[];
+  showCodes: boolean;
+  partsFor(i: number): ReturnType<typeof eventParts>;
+}) {
+  const ignore = () => {};
+  return (
+    <div className="sbx-print-books" aria-hidden="true">
+      {scenarios.map((si) => {
+        const sc = state.scenarios[si]!;
+        const st = scenarioStatus(state, si);
+        return (
+          <section key={sc.id} className="sbx-pb-scenario">
+            <header className="sbx-pb-scenario-head">
+              <h2>
+                {scenarioLabel(state, si)}
+                {st !== 'empty' && (
+                  <span className={`sbx-sc-status ${st === 'ok' ? 'is-ok' : 'is-bad'}`}>
+                    {st === 'ok' ? ' ✓' : ' ✗ doesn’t balance'}
+                  </span>
+                )}
+              </h2>
+              {sc.text.trim() && (
+                <div className="sbx-print-story">
+                  <SafeMarkdown text={sc.text} />
+                </div>
+              )}
+            </header>
+            {view === 'taccounts' ? (
+              <LedgerView books={allBooks(state, si)} onBooksChange={ignore} />
+            ) : (
+              entities.map((ei) => {
+                const entity = state.entities[ei]!;
+                const books = booksOf(state, si, ei);
+                return (
+                  <section key={entity.id} className="sbx-pb-entity">
+                    <h3>{entityLabel(entity, showCodes, `Entity ${ei + 1}`)}</h3>
+                    <EntitySummaryLine summary={summarize(books)} rows={books.rows.length} />
+                    <AccountUsage.Provider
+                      value={(accountId) => usageByScenario(state, entity.id, accountId)}
+                    >
+                      {view === 'journal' ? (
+                        <JournalEditor
+                          entity={books}
+                          onChange={ignore}
+                          idPrefix={`print-s${si + 1}-e${ei + 1}-`}
+                          hint={false}
+                          parts={partsFor(si)}
+                          self={ei}
+                        />
+                      ) : (
+                        <SheetGrid entity={books} onChange={ignore} />
+                      )}
+                    </AccountUsage.Provider>
+                  </section>
+                );
+              })
+            )}
+          </section>
+        );
+      })}
+    </div>
   );
 }
 
