@@ -1,5 +1,5 @@
 import { compressToEncodedURIComponent, decompressFromEncodedURIComponent } from 'lz-string';
-import { schemas, type AttemptState, type EngineApi, type SandboxState } from '@contracts';
+import { schemas, type AttemptState, type EngineApi, type SandboxFile } from '@contracts';
 
 export const encodeState: EngineApi['encodeState'] = (state) =>
   compressToEncodedURIComponent(JSON.stringify(state));
@@ -15,5 +15,5 @@ function decode<T>(encoded: string, schema: { safeParse(x: unknown): { success: 
   }
 }
 
-export const decodeSandbox: EngineApi['decodeSandbox'] = (s) => decode<SandboxState>(s, schemas.sandboxStateSchema);
+export const decodeSandbox: EngineApi['decodeSandbox'] = (s) => decode<SandboxFile>(s, schemas.sandboxStateSchema);
 export const decodeAttempt: EngineApi['decodeAttempt'] = (s) => decode<AttemptState>(s, schemas.attemptStateSchema);

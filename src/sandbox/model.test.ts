@@ -26,6 +26,7 @@ import {
   withColumnOrder,
 } from './model';
 import { isSafeHref, renderUntrustedMarkdown } from './safeMarkdown';
+import { fromFile, rowTotals } from './money';
 
 describe('ids', () => {
   it('slugifies to kebab-case', () => {
@@ -53,7 +54,7 @@ describe('applyAccounts', () => {
       rows: [
         {
           id: 'r1',
-          postings: [{ accountId: 'tmp-1', side: 'dr', amount: 100, chosenType: 'asset' }],
+          postings: [{ accountId: 'tmp-1', side: 'dr', amount: 100n, chosenType: 'asset' }],
         },
       ],
       columnOrder: ['tmp-1', 'cash'],
@@ -69,8 +70,8 @@ describe('applyAccounts', () => {
     expect(out.columnOrder).toEqual(['cash-2', 'cash']);
   });
   it('keeps ids of existing accounts on rename and drops opening lines of deleted accounts', () => {
-    const e = setOpening(base, 'cash', 1024); // cents: $10.24
-    expect(e.opening?.lines).toEqual([{ accountId: 'cash', amount: 1024 }]);
+    const e = setOpening(base, 'cash', 1024n); // cents: $10.24
+    expect(e.opening?.lines).toEqual([{ accountId: 'cash', amount: 1024n }]);
     const renamed = applyAccounts(e, [{ id: 'cash', name: 'Wallet', type: 'asset' }]);
     expect(renamed.accounts[0]).toEqual({ id: 'cash', name: 'Wallet', type: 'asset' });
     expect(applyAccounts(e, []).opening).toBeUndefined();
@@ -107,7 +108,7 @@ describe('examples', () => {
   it.each(EXAMPLES.map((x) => [x.label, x] as const))(
     '%s: in every scenario, entries balance and A = L + E holds for every entity',
     (_, ex) => {
-      const s = ex.build();
+      const s = fromFile(ex.build());
       expect(s.entities.length).toBeGreaterThanOrEqual(2);
       expect(s.scenarios.length).toBeGreaterThanOrEqual(2);
       for (const [si, sc] of s.scenarios.entries()) {
@@ -117,7 +118,7 @@ describe('examples', () => {
           const ids = new Set(e.accounts.map((a) => a.id));
           for (const r of e.rows) {
             if (r.none) continue; // this event has no entry in these books
-            expect(engine.rowTotals(r).balanced).toBe(true);
+            expect(rowTotals(r).balanced).toBe(true);
             for (const p of r.postings) expect(ids.has(p.accountId)).toBe(true);
           }
           for (const l of e.opening?.lines ?? []) expect(ids.has(l.accountId)).toBe(true);
@@ -132,7 +133,7 @@ describe('examples', () => {
 });
 
 describe('entities × scenarios', () => {
-  const ex = () => EXAMPLES.find((x) => x.id === 'fbo')!.build();
+  const ex = () => fromFile(EXAMPLES.find((x) => x.id === 'fbo')!.build());
 
   it('the views edit one entity in one scenario; accounts are shared, entries are not', () => {
     let s = ex();
@@ -184,8 +185,8 @@ describe('entities × scenarios', () => {
         .rows.flatMap((r) => r.postings)
         .filter((p) => p.accountId === 'reserves-fed')
         .map((p) => [p.side, p.amount]);
-    expect(reserves('bank')).toEqual([['cr', 1900]]); // First Example Bank pays out $19
-    expect(reserves('bobs-bank')).toEqual([['dr', 1900]]); // Bob's Bank receives it
+    expect(reserves('bank')).toEqual([['cr', 1900n]]); // First Example Bank pays out $19
+    expect(reserves('bobs-bank')).toEqual([['dr', 1900n]]); // Bob's Bank receives it
     // E2, the fee sweep, stays inside First Example Bank: Bob's Bank has no entry.
     expect(eventParts(s, 2)[1]!.map((p) => p.part)).toEqual(['posted', 'posted', 'none']);
     expect(scenarioStatus(s, 2)).toBe('ok');
@@ -251,7 +252,7 @@ describe('summarize', () => {
     const half: EntityBooks = {
       ...e,
       accounts: [{ id: 'cash', name: 'Cash', type: 'asset' }],
-      rows: [{ id: 'r1', postings: [{ accountId: 'cash', side: 'dr', amount: 100 }] }],
+      rows: [{ id: 'r1', postings: [{ accountId: 'cash', side: 'dr', amount: 100n }] }],
     };
     expect(summarize(half).unbalancedRows).toEqual([1]);
   });

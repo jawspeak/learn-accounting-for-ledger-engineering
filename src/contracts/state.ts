@@ -6,6 +6,7 @@ import type {
   Account,
   BalanceSheet,
   EntityId,
+  Money,
   Posting,
   TransactionRow,
   TrialBalanceLine,
@@ -36,27 +37,28 @@ export interface SandboxEntity {
  * here), has explicitly no entry (`none`), or hasn't been filled in yet — which the scenario's check flags, so
  * the other side of an event isn't forgotten.
  */
-export interface SandboxEvent {
+/** `A`: amounts — bigint in memory (`SandboxState`), a number or a digit string in a file (`SandboxFile`). */
+export interface SandboxEvent<A = bigint> {
   id: string;
   label?: string;
   /** Each entity's entry for this event: its lines (debits and credits), by entity id. */
-  lines: Record<EntityId, Posting[]>;
+  lines: Record<EntityId, Posting<A>[]>;
   /** Entities this event doesn't touch (no entry in their books). */
   none?: EntityId[];
 }
 
 /** A scenario: a story, its events in order, and each entity's opening balances. */
-export interface SandboxScenario {
+export interface SandboxScenario<A = bigint> {
   id: string;
   title: string;
   /** Markdown. */
   text: string;
-  events: SandboxEvent[];
+  events: SandboxEvent<A>[];
   /** By entity id. */
-  opening: Record<EntityId, BalanceSheet>;
+  opening: Record<EntityId, BalanceSheet<A>>;
 }
 
-export interface SandboxState {
+export interface SandboxState<A = bigint> {
   v: typeof SANDBOX_VERSION;
   title?: string;
   /** Show entity codes and GL account numbers in every view. */
@@ -65,16 +67,21 @@ export interface SandboxState {
    *  See src/sandbox/money.tsx. */
   unit?: number;
   entities: SandboxEntity[];
-  scenarios: SandboxScenario[];
+  scenarios: SandboxScenario<A>[];
 }
 
+/** A Sandbox file or link: each amount an integer at its account's scale — a JSON number, or a string of digits
+ *  when it's too big for one (beyond 2^53). */
+export type FileAmount = Money | string;
+export type SandboxFile = SandboxState<FileAmount>;
+
 /** A row of one entity's journal: one event's entry (`none` when the event has no entry in these books). */
-export type EventRow = TransactionRow & { none?: boolean };
+export type EventRow = TransactionRow<bigint> & { none?: boolean };
 
 /** One entity's books in one scenario, as the views edit them: one row per event, in order, and its opening. */
 export interface ScenarioBooks {
   rows: EventRow[];
-  opening?: BalanceSheet;
+  opening?: BalanceSheet<bigint>;
 }
 
 /** One entity's chart of accounts plus its books in one scenario — what the Journal, T-accounts and Grid edit. */

@@ -2,7 +2,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
-import { schemas, type SandboxState } from '@contracts';
+import { schemas, type SandboxFile } from '@contracts';
 import { EXAMPLES } from '../../content/sandbox-examples';
 import { checkSandbox, exportFileName, parseSandboxFile } from './fileFormat';
 import { fromFile } from './money';
@@ -28,7 +28,7 @@ describe('import: located errors', () => {
       ok: false,
       errors: ['"v" must be 3 (this Sandbox\'s file version); found 2.'],
     });
-    const s = JSON.parse(read('sandbox-example.json')) as SandboxState;
+    const s = JSON.parse(read('sandbox-example.json')) as SandboxFile;
     s.scenarios[0]!.events[1]!.lines.cart![0]!.amount = -5;
     const r = parseSandboxFile(JSON.stringify(s));
     expect(r.ok).toBe(false);
@@ -38,10 +38,10 @@ describe('import: located errors', () => {
   });
 
   it('warnings for what the schema can’t see: unknown accounts, unbalanced entries, both lines and none', () => {
-    const s = JSON.parse(read('sandbox-example.json')) as SandboxState;
+    const s = JSON.parse(read('sandbox-example.json')) as SandboxFile;
     const ev = s.scenarios[0]!.events[0]!;
     ev.lines.cart![0]!.accountId = 'cash';
-    ev.lines.bank![0]!.amount += 1;
+    ev.lines.bank![0]!.amount = Number(ev.lines.bank![0]!.amount) + 1;
     ev.none = ['bank'];
     expect(checkSandbox(s)).toEqual([
       'Borrow, buy a cart, sell coffee E1: cart posts to unknown account "cash".',
@@ -66,7 +66,7 @@ describe('the published docs and example (public/) match the code', () => {
 
   it('the built-in examples export as files that import cleanly', () => {
     for (const ex of EXAMPLES) {
-      const s = persistable(ex.build());
+      const s = persistable(fromFile(ex.build()));
       const r = parseSandboxFile(JSON.stringify(s, null, 2));
       expect(r).toEqual({ ok: true, state: s });
       expect(checkSandbox(s)).toEqual([]);

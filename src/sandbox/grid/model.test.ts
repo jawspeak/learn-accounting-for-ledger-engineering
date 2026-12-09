@@ -20,6 +20,8 @@ import {
   updateAccount,
 } from '../model';
 import { equalsAt, setAmount, sheetBalance } from './model';
+import { fromFile } from '../money';
+import { persistable } from '../model';
 
 /** Three accounts and two empty entries, as "+ Add entry" makes them in the Grid. */
 const base = (): EntityBooks =>
@@ -40,7 +42,7 @@ const base = (): EntityBooks =>
     ),
     { blankLines: false },
   );
-const balanceOf = (bs: { lines: { accountId: string; amount: number }[] }, id: string) =>
+const balanceOf = (bs: { lines: { accountId: string; amount: bigint }[] }, id: string) =>
   bs.lines.find((l) => l.accountId === id)?.amount ?? 0;
 
 describe('grid entries', () => {
@@ -50,29 +52,29 @@ describe('grid entries', () => {
       { id: 'r1', postings: [] },
       { id: 'r2', postings: [] },
     ]);
-    expect(setAmount(e, 1, 'cash', 'dr', 500).rows[1]!.postings).toEqual([
-      { accountId: 'cash', side: 'dr', amount: 500, chosenType: 'asset' },
+    expect(setAmount(e, 1, 'cash', 'dr', 500n).rows[1]!.postings).toEqual([
+      { accountId: 'cash', side: 'dr', amount: 500n, chosenType: 'asset' },
     ]);
     // There are no blank padding rows, so nothing past the last entry gets created.
-    expect(setAmount(e, 5, 'cash', 'dr', 500).rows).toHaveLength(2);
+    expect(setAmount(e, 5, 'cash', 'dr', 500n).rows).toHaveLength(2);
   });
 });
 
 describe('balances', () => {
   it('every row counts (there is no pending state), on each account’s normal side', () => {
-    let e = setAmount(base(), 0, 'cash', 'dr', 2000);
-    e = setAmount(e, 0, 'payable', 'cr', 2000);
-    e = setAmount(e, 1, 'payable', 'dr', 1200);
-    e = setAmount(e, 1, 'cash', 'cr', 1200);
+    let e = setAmount(base(), 0, 'cash', 'dr', 2000n);
+    e = setAmount(e, 0, 'payable', 'cr', 2000n);
+    e = setAmount(e, 1, 'payable', 'dr', 1200n);
+    e = setAmount(e, 1, 'cash', 'cr', 1200n);
     const bal = sheetBalance(e);
-    expect(balanceOf(bal, 'cash')).toBe(800);
-    expect(balanceOf(bal, 'payable')).toBe(800);
+    expect(balanceOf(bal, 'cash')).toBe(800n);
+    expect(balanceOf(bal, 'payable')).toBe(800n);
   });
 
   it('opening balances feed the balance, and a 0 removes the line', () => {
-    let e = setOpening(base(), 'cash', 10000);
-    expect(balanceOf(sheetBalance(e), 'cash')).toBe(10000);
-    e = setOpening(e, 'cash', 0);
+    let e = setOpening(base(), 'cash', 10000n);
+    expect(balanceOf(sheetBalance(e), 'cash')).toBe(10000n);
+    e = setOpening(e, 'cash', 0n);
     expect(e.opening).toBeUndefined();
   });
 });
@@ -86,7 +88,7 @@ describe('accounts', () => {
   });
 
   it('changing type re-types postings and clears contraOf when no longer contra', () => {
-    let e = setAmount(base(), 0, 'revenue', 'cr', 100);
+    let e = setAmount(base(), 0, 'revenue', 'cr', 100n);
     e = updateAccount(e, 'revenue', { type: 'liability' });
     expect(e.rows[0]!.postings[0]!.chosenType).toBe('liability');
     e = updateAccount(e, 'payable', { type: 'contra-liability' });
@@ -103,8 +105,8 @@ describe('accounts', () => {
   });
 
   it('removes an account with its postings and opening line', () => {
-    let e = setAmount(base(), 0, 'cash', 'dr', 100);
-    e = setOpening(e, 'cash', 500);
+    let e = setAmount(base(), 0, 'cash', 'dr', 100n);
+    e = setOpening(e, 'cash', 500n);
     e = removeAccount(e, 'cash');
     expect(e.accounts.map((a) => a.id)).toEqual(['revenue', 'payable']);
     expect(e.rows[0]!.postings).toEqual([]);
@@ -153,12 +155,12 @@ describe('one account order (both views)', () => {
 
 describe('rows (both views)', () => {
   it('move up / down and remove', () => {
-    let e = setAmount(base(), 0, 'cash', 'dr', 100);
-    e = setAmount(e, 1, 'cash', 'dr', 200);
+    let e = setAmount(base(), 0, 'cash', 'dr', 100n);
+    e = setAmount(e, 1, 'cash', 'dr', 200n);
     e = moveRow(e, 1, -1);
-    expect(e.rows.map((r) => r.postings[0]!.amount)).toEqual([200, 100]);
+    expect(e.rows.map((r) => r.postings[0]!.amount)).toEqual([200n, 100n]);
     expect(moveRow(e, 0, -1)).toBe(e); // already at the top
-    expect(removeRow(e, 0).rows.map((r) => r.postings[0]!.amount)).toEqual([100]);
+    expect(removeRow(e, 0).rows.map((r) => r.postings[0]!.amount)).toEqual([100n]);
   });
 });
 
@@ -180,9 +182,9 @@ describe('money', () => {
 
 describe('URL state', () => {
   it('round-trips subtitles through the sandbox codec', () => {
-    const s = EXAMPLES.find((x) => x.id === 'payroll')!.build();
-    const back = engine.decodeSandbox(engine.encodeState(s));
-    expect(back).toEqual(s);
+    const s = fromFile(EXAMPLES.find((x) => x.id === 'payroll')!.build());
+    const back = engine.decodeSandbox(engine.encodeState(persistable(s)));
+    expect(back).toEqual(persistable(s));
     expect(back!.entities[0]!.accounts[0]!.subtitle).toBe('Bank account');
   });
 });

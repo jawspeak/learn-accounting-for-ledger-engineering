@@ -85,7 +85,7 @@
                 "scale": {
                   "type": "integer",
                   "minimum": 0,
-                  "maximum": 8
+                  "maximum": 18
                 }
               },
               "required": [
@@ -168,9 +168,17 @@
                           ]
                         },
                         "amount": {
-                          "type": "integer",
-                          "exclusiveMinimum": 0,
-                          "maximum": 9007199254740991
+                          "anyOf": [
+                            {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            },
+                            {
+                              "type": "string",
+                              "pattern": "^-?\\d+$"
+                            }
+                          ]
                         },
                         "chosenType": {
                           "type": "string",
@@ -229,9 +237,17 @@
                         "pattern": "^[a-z0-9][a-z0-9-]*$"
                       },
                       "amount": {
-                        "type": "integer",
-                        "minimum": -9007199254740991,
-                        "maximum": 9007199254740991
+                        "anyOf": [
+                          {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          {
+                            "type": "string",
+                            "pattern": "^-?\\d+$"
+                          }
+                        ]
                       }
                     },
                     "required": [

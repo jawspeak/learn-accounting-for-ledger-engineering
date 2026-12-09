@@ -7,14 +7,21 @@
  *   <Sandbox state={s} onChange={setS} view="journal" scenario={0} entity={0} onScenarioSelect={…}
  *            onEntitySelect={…} linkTo={…} />
  *
- * The state (`SandboxState`, versioned `v: 2`) is plain JSON: entities with their accounts, and scenarios with
- * each entity's entries. The host decides where it lives (a URL, storage, a backend); `persistable` drops
- * half-written journal lines first. Export / Import move it as a .json file.
+ * The state (`SandboxState`, `v: 3`) is entities with their accounts, and scenarios of events booked in each
+ * entity; in memory its amounts are bigints at one scale. The host decides where it lives (a URL, storage, a
+ * backend): `persistable` turns it into a `SandboxFile` (plain JSON, each amount at its account's scale) and
+ * `fromFile` back. Export / Import move it as a .json file.
  */
 export { Sandbox } from './Sandbox';
 export type { SandboxExample, SandboxProps } from './Sandbox';
 export type { SandboxNav, SandboxTarget, SandboxView } from './nav';
-export { emptyState, persistable, stateFromBooks } from './model';
+export { emptyState, persistable, stateFromBooks, type FileBooks } from './model';
 export { checkSandbox, exportFileName, parseSandboxFile } from './fileFormat';
 export { fromFile } from './money';
-export type { EntityBooks, SandboxEntity, SandboxScenario, SandboxState } from '@contracts';
+export type {
+  EntityBooks,
+  SandboxEntity,
+  SandboxFile,
+  SandboxScenario,
+  SandboxState,
+} from '@contracts';

@@ -22,10 +22,10 @@ export function agentPrompt(href?: string): string {
     '',
     'What to model: <describe the entities (companies, banks, people) and what happens, step by step>',
     '',
-    'Rules: "v": 3; every account has a "scale" (decimal places, usually 2) and amounts are integers at it',
-    '(scale 2: 100 = $1.00); each event is booked in every entity it touches, with debits =',
-    'credits, or that entity is listed in the event\'s "none". Give me one .json file to open with',
-    '⋯ Sandbox menu → Import.',
+    'Rules: "v": 3; every account has a "scale" (decimal places 0–18, usually 2) and amounts are integers at',
+    'it (scale 2: 100 = $1.00; past 2^53 write digits as a string); each event is booked in every entity it',
+    'touches, with debits = credits, or that entity is listed in the event\'s "none". Give me one .json file',
+    'to open with ⋯ Sandbox menu → Import.',
   ].join('\n');
 }
 

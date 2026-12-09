@@ -1,9 +1,9 @@
 import type { Account, AccountId, EntityBooks, Side } from '@contracts';
 import { engine } from '@engine';
-import { BalanceSheetPanel } from '../components/builder/BalanceSheetPanel';
 import '../components/animations/animations.css';
 import { useScrollToAt } from '../lib/useScrollToAt';
-import { scaleOf, useMoney } from './money';
+import { BalanceSheet } from './BalanceSheet';
+import { abs, computeBalances, scaleOf, useMoney, ScaleChip } from './money';
 import { accountLabel, entityLabel, useShowCodes } from './codes';
 import { ColumnOrderToggle } from './ColumnOrderToggle';
 import { TagChips } from './tags';
@@ -59,10 +59,10 @@ function EntityLedger({
   onChange(e: EntityBooks): void;
 }) {
   const typeOf = typeResolver(e);
-  const balances = engine.computeBalances(postedRows(e.rows), typeOf, e.opening);
+  const balances = computeBalances(postedRows(e.rows), typeOf, e.opening);
   const used = new Set<AccountId>([
     ...e.rows.flatMap((r) => r.postings.filter(isPosted).map((p) => p.accountId)),
-    ...(e.opening?.lines ?? []).filter((l) => l.amount !== 0).map((l) => l.accountId),
+    ...(e.opening?.lines ?? []).filter((l) => l.amount !== 0n).map((l) => l.accountId),
   ]);
   const shown = orderedAccounts(e).filter((a) => used.has(a.id));
   const left = shown.filter((a) => a.type === 'asset' || a.type === 'contra-asset');
@@ -71,7 +71,7 @@ function EntityLedger({
   const show = useShowCodes();
   const money = useMoney();
   // An account's amount at its scale; a total (no account) with as many decimals as it needs.
-  const fmtFor = (amount: number, id?: AccountId) =>
+  const fmtFor = (amount: bigint, id?: AccountId) =>
     money.fmt(amount, id ? scaleOf(e.accounts.find((a) => a.id === id)) : undefined);
   const nameOf = (id: AccountId) => {
     const a = e.accounts.find((x) => x.id === id);
@@ -186,7 +186,7 @@ function EntityLedger({
       )}
       {e.showBalanceSheets && (
         <div className="lv-bs">
-          <BalanceSheetPanel
+          <BalanceSheet
             title="Before"
             bs={e.opening ?? { lines: [] }}
             accountIds={shown.map((a) => a.id)}
@@ -194,7 +194,7 @@ function EntityLedger({
             nameOf={nameOf}
             format={fmtFor}
           />
-          <BalanceSheetPanel
+          <BalanceSheet
             title="After"
             bs={balances}
             compareTo={e.opening ?? { lines: [] }}
@@ -226,24 +226,24 @@ function TAccount({
 }: {
   entity: EntityBooks;
   account: Account;
-  balance: { lines: { accountId: AccountId; amount: number }[] };
+  balance: { lines: { accountId: AccountId; amount: bigint }[] };
   layout: Layout;
   /** Which entity this T belongs to (its entry numbers link to that entity’s Journal). */
   owner: number;
 }) {
   const show = useShowCodes();
   const money = useMoney();
-  const fmt = (amount: number) => money.fmt(amount, scaleOf(a));
+  const fmt = (amount: bigint) => money.fmt(amount, scaleOf(a));
   const normal = engine.normalSide(a.type);
-  const bal = balance.lines.find((l) => l.accountId === a.id)?.amount ?? 0;
-  const balSide = bal >= 0 ? normal : other(normal);
-  const opening = e.opening?.lines.find((l) => l.accountId === a.id)?.amount ?? 0;
+  const bal = balance.lines.find((l) => l.accountId === a.id)?.amount ?? 0n;
+  const balSide = bal >= 0n ? normal : other(normal);
+  const opening = e.opening?.lines.find((l) => l.accountId === a.id)?.amount ?? 0n;
   const lines = layout.entries.map((ri) => {
     const r = e.rows[ri]!;
     const sum = (s: Side) =>
       r.postings
         .filter((p) => p.accountId === a.id && p.side === s)
-        .reduce((t, p) => t + p.amount, 0);
+        .reduce((t, p) => t + p.amount, 0n);
     return { n: ri + 1, label: r.label, dr: sum('dr'), cr: sum('cr') };
   });
 
@@ -251,7 +251,7 @@ function TAccount({
     <div
       className={`tacct inc-${normal}`}
       role="group"
-      aria-label={`${a.name}, ${typeLabel(a.type).toLowerCase()} T-account (increases on the ${normal === 'dr' ? 'debit' : 'credit'} side), balance ${fmt(Math.abs(bal))} ${balSide === 'dr' ? 'debit' : 'credit'}`}
+      aria-label={`${a.name}, ${typeLabel(a.type).toLowerCase()} T-account (increases on the ${normal === 'dr' ? 'debit' : 'credit'} side), balance ${fmt(abs(bal))} ${balSide === 'dr' ? 'debit' : 'credit'}`}
     >
       <div className="tacct__head">
         <span className="tacct__name" title={a.name}>
@@ -260,6 +260,7 @@ function TAccount({
         <span className="tacct__type">
           {typeLabel(a.type)}
           <TagChips tags={a.tags} />
+          <ScaleChip scale={a.scale} />
         </span>
       </div>
       <div className="tacct__t">
@@ -273,12 +274,12 @@ function TAccount({
         </div>
         <ul className="tacct__body">
           {layout.opening && (
-            <li className={`tacct__row is-opening${opening === 0 ? ' is-blank' : ''}`}>
+            <li className={`tacct__row is-opening${opening === 0n ? ' is-blank' : ''}`}>
               {SIDES.map((s) =>
-                opening !== 0 && s === (opening > 0 ? normal : other(normal)) ? (
+                opening !== 0n && s === (opening > 0n ? normal : other(normal)) ? (
                   <span key={s} className={`tacct__cell tacct__${s}`}>
                     <span className="tacct__ref">Bal</span>
-                    <span className="tacct__amt">{fmt(Math.abs(opening))}</span>
+                    <span className="tacct__amt">{fmt(abs(opening))}</span>
                     <span className="visually-hidden">
                       {' '}
                       opening, {s === 'dr' ? 'debit' : 'credit'}
@@ -320,7 +321,7 @@ function TAccount({
                 {s === balSide && (
                   <>
                     <span className="visually-hidden">balance </span>
-                    <strong className="tacct__balval">{fmt(Math.abs(bal))}</strong>
+                    <strong className="tacct__balval">{fmt(abs(bal))}</strong>
                   </>
                 )}
               </span>

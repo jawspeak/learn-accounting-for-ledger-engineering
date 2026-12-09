@@ -42,7 +42,7 @@ Export / Import), so a person or an agent can write one by hand and open it in t
   "id": "checking", // unique within the entity; referenced by postings and opening balances
   "name": "Cash: Checking",
   "type": "asset", // see the table below
-  "scale": 2, // required: decimal places for this account's amounts (0–8; 2 = cents), fixed once created
+  "scale": 2, // required: decimal places for this account's amounts (0–18; 2 = cents), fixed once created
   "number": "1010", // optional: a GL account number, any format
   "tags": ["GL Acct", "review"], // optional: short free-form tags for discussion (shown as their first 10 characters)
   "subtitle": "At First Example Bank", // optional: a short second line (the Grid's "Label")
@@ -117,23 +117,31 @@ For every event, each entity is in exactly one state:
 
 ## Amounts and scale
 
-Every account has a **scale**: how many decimal places its amounts have. Every amount in the file — a line or an
-opening balance — is an **integer at its account's scale**:
+Every account has a **scale**: how many decimal places its amounts have, **0 to 18** (2 = cents; 18 suits tokens
+such as ETH). Every amount in the file — a line or an opening balance — is an **integer at its account's scale**:
 
-| `scale`                | Smallest amount | `$1.00` is | `100` means | `12345` means |
-| ---------------------- | --------------- | ---------- | ----------- | ------------- |
-| `0`                    | $1              | `1`        | $100        | $12,345       |
-| `2` (cents, the usual) | $0.01           | `100`      | $1.00       | $123.45       |
-| `4`                    | $0.0001         | `10000`    | $0.0100     | $1.2345       |
+| `scale`                | Smallest amount       | `$1.00` is              | `100` means         | `12345` means         |
+| ---------------------- | --------------------- | ----------------------- | ------------------- | --------------------- |
+| `0`                    | $1                    | `1`                     | $100                | $12,345               |
+| `2` (cents, the usual) | $0.01                 | `100`                   | $1.00               | $123.45               |
+| `4`                    | $0.0001               | `10000`                 | $0.0100             | $1.2345               |
+| `18`                   | $0.000000000000000001 | `"1000000000000000000"` | $0.0000000000000001 | $0.000000000000012345 |
+
+Write an amount as a JSON **number** while it's at most 9007199254740991 (2^53 − 1, the largest integer JSON numbers
+hold exactly); beyond that, write it as a **string of digits**: `"amount": "1234567890123456789"`. Either form is
+accepted anywhere; the Sandbox exports numbers where they're exact and strings otherwise. Never write a decimal
+point or an exponent (`1.5`, `1e18`).
 
 An entry balances when its debits equal its credits **as amounts**, across scales: Dr `123` on a scale-2 account
-($1.23) balances Cr `12300` on a scale-4 account ($1.2300). In the Sandbox you type decimals ("1.2345"), limited to
-the account's scale; a scale is chosen when the account is created and can't be changed.
+($1.23) balances Cr `12300` on a scale-4 account ($1.2300). The Sandbox does this arithmetic exactly (as big
+integers), at any scale. In the Sandbox you type decimals ("1.2345"), limited to the account's scale; a scale is
+chosen when the account is created and can't be changed, and accounts that aren't at scale 2 show a small chip
+("4 dp").
 
 ## Rules the Sandbox checks
 
 The file **won't import** unless it matches the schema: `v` is 3, the required fields are there, types are valid,
-every account has a `scale` (0–8), amounts are integers (lines: > 0), and contra accounts name a `contraOf`. The error says where, e.g.
+every account has a `scale` (0–18), amounts are integers — numbers or digit strings (lines: > 0), and contra accounts name a `contraOf`. The error says where, e.g.
 `scenarios[0].events[1].lines.cart[0].amount: Too small: expected number to be >0`.
 
 It **imports with warnings** when (fix these — they're almost always mistakes):

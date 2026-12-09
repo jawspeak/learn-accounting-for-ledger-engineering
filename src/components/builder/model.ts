@@ -139,13 +139,13 @@ export function cellAmount(row: TransactionRow, accountId: AccountId, side: Side
 }
 
 /** Replace the account/side cell in a row with one posting of `amount` (0 removes it). */
-export function setCell(
-  row: TransactionRow,
+export function setCell<A extends Money | bigint, R extends TransactionRow<A>>(
+  row: R,
   accountId: AccountId,
   side: Side,
-  amount: Money,
+  amount: A,
   chosenType: AccountType,
-): TransactionRow {
+): R {
   const idx = row.postings.findIndex((p) => p.accountId === accountId && p.side === side);
   const rest = row.postings.filter((p) => !(p.accountId === accountId && p.side === side));
   if (amount <= 0) return { ...row, postings: rest };
@@ -156,7 +156,7 @@ export function setCell(
 }
 
 /** A row id not already used. */
-export function nextRowId(rows: TransactionRow[]): string {
+export function nextRowId(rows: { id: string }[]): string {
   const used = new Set(rows.map((r) => r.id));
   let n = rows.length + 1;
   while (used.has(`r${n}`)) n++;

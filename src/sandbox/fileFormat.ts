@@ -1,9 +1,9 @@
 /**
- * The Sandbox's file format — what Export writes and Import reads: the same JSON as the link, `SandboxState`
+ * The Sandbox's file format — what Export writes and Import reads: the same JSON as the link, `SandboxFile`
  * (version 3). Documented for people and agents in public/sandbox-format.md, with a JSON Schema generated from
  * the same zod schema (public/sandbox.schema.json); tests keep both in step with this code.
  */
-import { schemas, type SandboxState } from '@contracts';
+import { schemas, type SandboxFile } from '@contracts';
 import { fromFile, formatUnits, unitOf } from './money';
 import { slugify } from './model';
 
@@ -16,7 +16,7 @@ export function exportFileName(title: string | undefined, at: Date): string {
   return `${slugify(title?.trim() || 'sandbox', 'sandbox')}-${stamp}.json`;
 }
 
-export type ParseResult = { ok: true; state: SandboxState } | { ok: false; errors: string[] };
+export type ParseResult = { ok: true; state: SandboxFile } | { ok: false; errors: string[] };
 
 /** "scenarios[0].events[1].lines.zap[0].amount" — where a problem is, the way a person would write it. */
 const pathOf = (path: readonly PropertyKey[]) =>
@@ -45,14 +45,14 @@ export function parseSandboxFile(text: string): ParseResult {
       ok: false,
       errors: parsed.error.issues.slice(0, 5).map((i) => `${pathOf(i.path)}: ${i.message}`),
     };
-  return { ok: true, state: parsed.data as SandboxState };
+  return { ok: true, state: parsed.data as SandboxFile };
 }
 
 /**
  * What the schema can't see, as warnings (the file still opens): references to accounts, entities or events
  * that don't exist, duplicate ids, entries that don't balance, contra accounts without a parent.
  */
-export function checkSandbox(s: SandboxState): string[] {
+export function checkSandbox(s: SandboxFile): string[] {
   const out: string[] = [];
   const dup = (ids: string[]) => ids.filter((id, i) => ids.indexOf(id) !== i);
   for (const id of dup(s.entities.map((e) => e.id))) out.push(`Entity id "${id}" is used twice.`);
@@ -91,8 +91,8 @@ export function checkSandbox(s: SandboxState): string[] {
             out.push(`${n}: ${id} posts to unknown account "${p.accountId}".`);
         // Compared at one scale, so $1.23 (scale 2) balances $1.2300 (scale 4).
         const at = mem.scenarios[si]!.events[i]!.lines[id]!;
-        const dr = at.filter((p) => p.side === 'dr').reduce((t, p) => t + p.amount, 0);
-        const cr = at.filter((p) => p.side === 'cr').reduce((t, p) => t + p.amount, 0);
+        const dr = at.filter((p) => p.side === 'dr').reduce((t, p) => t + p.amount, 0n);
+        const cr = at.filter((p) => p.side === 'cr').reduce((t, p) => t + p.amount, 0n);
         if (lines.length && dr !== cr)
           out.push(
             `${n}: ${id}'s entry doesn't balance (debits ${formatUnits(dr, unit)} ≠ credits ${formatUnits(cr, unit)}).`,

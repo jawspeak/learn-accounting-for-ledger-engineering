@@ -27,7 +27,7 @@ describe('solution boards (Open solution in Sandbox / Spreadsheet)', () => {
             expect(ev.none).toContain(e.id);
             continue;
           }
-          expect(engine.rowTotals({ id: ev.id, postings: lines }).balanced).toBe(true);
+          expect(engine.rowTotals({ id: ev.id, postings: lines.map((q) => ({ ...q, amount: Number(q.amount) })) }).balanced).toBe(true);
           for (const q of lines) expect(ids.has(q.accountId)).toBe(true);
         }
         for (const l of sc.opening[e.id]?.lines ?? []) expect(ids.has(l.accountId)).toBe(true);

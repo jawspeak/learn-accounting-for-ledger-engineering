@@ -4,20 +4,27 @@ import type {
   AccountId,
   AccountType,
   BalanceSheet,
-  EquationCheck,
   Money,
   Posting,
   EntityBooks,
   EventRow,
   SandboxEntity,
   SandboxEvent,
+  SandboxFile,
   SandboxScenario,
   SandboxState,
   Side,
   TransactionRow,
 } from '@contracts';
 import { engine } from '@engine';
-import { DEFAULT_SCALE, scaleOf, toFile } from './money';
+import {
+  checkEquation,
+  computeBalances,
+  DEFAULT_SCALE,
+  type Equation,
+  scaleOf,
+  toFile,
+} from './money';
 
 export const ACCOUNT_TYPES: { type: AccountType; label: string }[] = [
   { type: 'asset', label: 'Asset' },
@@ -159,9 +166,9 @@ export function typeResolver(e: EntityBooks): (id: AccountId) => AccountType | u
 export interface EntitySummary {
   rowsBalanced: boolean;
   unbalancedRows: number[];
-  opening: EquationCheck | null;
-  closing: BalanceSheet;
-  equation: EquationCheck;
+  opening: Equation | null;
+  closing: BalanceSheet<bigint>;
+  equation: Equation;
 }
 
 export function summarize(e: EntityBooks): EntitySummary {
@@ -171,13 +178,13 @@ export function summarize(e: EntityBooks): EntitySummary {
     const c = entryCheck(r);
     return !c.started || c.balanced ? [] : [i + 1];
   });
-  const closing = engine.computeBalances(postedRows(e.rows), typeOf, e.opening);
+  const closing = computeBalances(postedRows(e.rows), typeOf, e.opening);
   return {
     rowsBalanced: unbalancedRows.length === 0,
     unbalancedRows,
-    opening: e.opening ? engine.checkEquation(e.opening, typeOf) : null,
+    opening: e.opening ? checkEquation(e.opening, typeOf) : null,
     closing,
-    equation: engine.checkEquation(closing, typeOf),
+    equation: checkEquation(closing, typeOf),
   };
 }
 
@@ -186,11 +193,10 @@ export function summarize(e: EntityBooks): EntitySummary {
 export function setOpening(
   e: EntityBooks,
   accountId: AccountId,
-  cents: number | null,
+  amount: bigint | null,
 ): EntityBooks {
   const lines = (e.opening?.lines ?? []).filter((l) => l.accountId !== accountId);
-  if (cents !== null && Number.isFinite(cents) && Math.round(cents) !== 0)
-    lines.push({ accountId, amount: Math.round(cents) });
+  if (amount !== null && amount !== 0n) lines.push({ accountId, amount });
   const order = new Map(e.accounts.map((a, i) => [a.id, i]));
   lines.sort((a, b) => (order.get(a.accountId) ?? 1e9) - (order.get(b.accountId) ?? 1e9));
   return { ...e, opening: lines.length ? { lines } : undefined };
@@ -442,11 +448,20 @@ export function removeAccount(e: EntityBooks, id: AccountId): EntityBooks {
   return out;
 }
 
+/** Round to a multiple of `step` (half away from zero). */
+const roundTo = (a: bigint, step: bigint) => {
+  if (step === 1n) return a;
+  const q = (a < 0n ? -a : a) / step;
+  const r = (a < 0n ? -a : a) % step;
+  const m = (r * 2n >= step ? q + 1n : q) * step;
+  return a < 0n ? -m : m;
+};
+
 // ---- Journal editing: an entry is a row; each line is one posting ----
 // A line can be half-written (no account yet, or no amount yet). It lives in the state so the editor keeps it,
 // but `persistable` drops it before the state goes into a link (the link format needs real ids, amounts > 0).
 
-export const blankLine = (side: Side): Posting => ({ accountId: '', side, amount: 0 });
+export const blankLine = (side: Side): Posting<bigint> => ({ accountId: '', side, amount: 0n });
 
 /** A new entry at the end. In the Journal it starts with one debit line and one credit line, ready to fill in;
  *  in the Grid with no lines (each cell typed into adds one). */
@@ -455,7 +470,11 @@ export function addEntry(e: EntityBooks, { blankLines = true } = {}): EntityBook
   return { ...e, rows: [...e.rows, { id: nextRowId(e.rows), postings }] };
 }
 
-function updateLines(e: EntityBooks, ri: number, f: (ps: Posting[]) => Posting[]): EntityBooks {
+function updateLines(
+  e: EntityBooks,
+  ri: number,
+  f: (ps: Posting<bigint>[]) => Posting<bigint>[],
+): EntityBooks {
   return { ...e, rows: e.rows.map((r, i) => (i === ri ? { ...r, postings: f(r.postings) } : r)) };
 }
 
@@ -476,11 +495,11 @@ export function setLineAccount(
 ): EntityBooks {
   const account = e.accounts.find((a) => a.id === accountId);
   const type = account?.type;
-  const step = 10 ** Math.max(0, unit - scaleOf(account));
+  const step = 10n ** BigInt(Math.max(0, unit - scaleOf(account)));
   return updateLines(e, ri, (ps) =>
     ps.map((p, j) => {
       if (j !== li) return p;
-      const next: Posting = { ...p, accountId, amount: Math.round(p.amount / step) * step };
+      const next: Posting<bigint> = { ...p, accountId, amount: roundTo(p.amount, step) };
       if (type) next.chosenType = type;
       else delete next.chosenType;
       return next;
@@ -495,24 +514,24 @@ export function setLineAmount(
   e: EntityBooks,
   ri: number,
   li: number,
-  cents: Money,
+  cents: bigint,
   side?: Side,
 ): EntityBooks {
   return updateLines(e, ri, (ps) =>
     ps.map((p, j) => {
       if (j !== li) return p;
       const s = side ?? p.side;
-      if (cents > 0) return { ...p, side: s, amount: cents };
-      return s === p.side ? { ...p, amount: 0 } : p;
+      if (cents > 0n) return { ...p, side: s, amount: cents };
+      return s === p.side ? { ...p, amount: 0n } : p;
     }),
   );
 }
 
 /** A new line on the side that's short, so it reads as the next step: a credit when debits are ahead, else a
  *  debit. (Typing in the other column switches it.) */
-export function nextLineSide(r: TransactionRow): Side {
-  let dr = 0;
-  let cr = 0;
+export function nextLineSide(r: TransactionRow<bigint>): Side {
+  let dr = 0n;
+  let cr = 0n;
   for (const p of r.postings)
     if (p.side === 'dr') dr += p.amount;
     else cr += p.amount;
@@ -532,18 +551,18 @@ export function debitsFirst(e: EntityBooks, ri: number): EntityBooks {
 // half-written line counts nowhere (totals, ✓, balances), so no view shows a ✓ that reloading would take away.
 
 /** Is this line posted (it has an account and an amount)? */
-export const isPosted = (p: Posting) => !!p.accountId && p.amount > 0;
+export const isPosted = (p: Posting<bigint>) => !!p.accountId && p.amount > 0n;
 
 /** The rows with only their posted lines — what balances and T-accounts are computed from. */
-export const postedRows = (rows: TransactionRow[]): TransactionRow[] =>
+export const postedRows = (rows: TransactionRow<bigint>[]): TransactionRow<bigint>[] =>
   rows.map((r) => ({ ...r, postings: r.postings.filter(isPosted) }));
 
 export interface EntryCheck {
   /** Some amount has been typed (before that an entry is just waiting: no ✓ or ✗ anywhere). */
   started: boolean;
   /** Totals of the posted lines. */
-  dr: Money;
-  cr: Money;
+  dr: bigint;
+  cr: bigint;
   /** Lines with an amount but no account yet. */
   missingAccount: number;
   /** Debits = credits > 0, and every line with an amount has an account. */
@@ -551,22 +570,22 @@ export interface EntryCheck {
 }
 
 /** The one balance check every view shows (Journal status, Grid "Dr = Cr?", the summary line). */
-export function entryCheck(r: TransactionRow): EntryCheck {
-  let dr = 0;
-  let cr = 0;
+export function entryCheck(r: TransactionRow<bigint>): EntryCheck {
+  let dr = 0n;
+  let cr = 0n;
   let missingAccount = 0;
   for (const p of r.postings) {
-    if (p.amount > 0 && !p.accountId) missingAccount++;
+    if (p.amount > 0n && !p.accountId) missingAccount++;
     if (!isPosted(p)) continue;
     if (p.side === 'dr') dr += p.amount;
     else cr += p.amount;
   }
   return {
-    started: r.postings.some((p) => p.amount > 0),
+    started: r.postings.some((p) => p.amount > 0n),
     dr,
     cr,
     missingAccount,
-    balanced: dr === cr && dr > 0 && missingAccount === 0,
+    balanced: dr === cr && dr > 0n && missingAccount === 0,
   };
 }
 
@@ -575,7 +594,7 @@ export function entryCheck(r: TransactionRow): EntryCheck {
  * a line's `chosenType` is dropped when its account exists (the account says the type), and an entity's empty
  * entry is left out (empty and missing both mean "not filled in yet") — shorter links.
  */
-export function persistable(s: SandboxState): SandboxState {
+export function persistable(s: SandboxState): SandboxFile {
   const known = new Map(s.entities.map((e) => [e.id, new Set(e.accounts.map((a) => a.id))]));
   // Amounts go back to each account's scale (see money.tsx).
   return toFile({
@@ -583,11 +602,11 @@ export function persistable(s: SandboxState): SandboxState {
     scenarios: s.scenarios.map((sc) => ({
       ...sc,
       events: sc.events.map((ev) => {
-        const lines: Record<string, Posting[]> = {};
+        const lines: Record<string, Posting<bigint>[]> = {};
         for (const [id, ps] of Object.entries(ev.lines)) {
           const kept = ps.filter(isPosted).map((p) => {
             if (!known.get(id)?.has(p.accountId)) return p;
-            const out: Posting = { ...p };
+            const out: Posting<bigint> = { ...p };
             delete out.chosenType;
             return out;
           });
@@ -605,10 +624,16 @@ export function persistable(s: SandboxState): SandboxState {
  * that entity has no entry for the event. An entity's accounts are the union, by id, of its accounts in every
  * scenario (first definition wins), in first-seen order.
  */
+/** An entity's books as a builder writes them: amounts are numbers at each account's scale (cents, usually). */
+export type FileBooks = SandboxEntity & {
+  rows: (TransactionRow<Money> & { none?: boolean })[];
+  opening?: BalanceSheet<Money>;
+};
+
 export function stateFromBooks(
   title: string,
-  scenarios: { id: string; title: string; text: string; books: EntityBooks[] }[],
-): SandboxState {
+  scenarios: { id: string; title: string; text: string; books: FileBooks[] }[],
+): SandboxFile {
   const entities: SandboxEntity[] = [];
   for (const sc of scenarios)
     for (const b of sc.books) {
@@ -634,8 +659,8 @@ export function stateFromBooks(
     entities,
     scenarios: scenarios.map((sc) => {
       const n = Math.max(0, ...sc.books.map((b) => b.rows.length));
-      const events: SandboxEvent[] = Array.from({ length: n }, (_, i) => {
-        const ev: SandboxEvent = { id: `e${i + 1}`, lines: {} };
+      const events: SandboxEvent<Money>[] = Array.from({ length: n }, (_, i) => {
+        const ev: SandboxEvent<Money> = { id: `e${i + 1}`, lines: {} };
         const none: string[] = [];
         // Every entity: one with no books in this scenario (or no row i) has no entry for the event.
         for (const entity of entities) {
@@ -647,7 +672,7 @@ export function stateFromBooks(
         if (none.length) ev.none = none;
         return ev;
       });
-      const opening: Record<string, BalanceSheet> = {};
+      const opening: Record<string, BalanceSheet<Money>> = {};
       for (const b of sc.books) if (b.opening) opening[b.id] = b.opening;
       return { id: sc.id, title: sc.title, text: sc.text, events, opening };
     }),
@@ -748,7 +773,7 @@ export function usageByScenario(s: SandboxState, entityId: string, accountId: Ac
       0,
     );
     const opening = sc.opening[entityId]?.lines.some(
-      (l) => l.accountId === accountId && l.amount !== 0,
+      (l) => l.accountId === accountId && l.amount !== 0n,
     )
       ? 1
       : 0;
@@ -883,7 +908,7 @@ export function scenarioStatus(s: SandboxState, si: number): ScenarioStatus {
   let posted = false;
   for (let ei = 0; ei < s.entities.length; ei++) {
     const b = booksOf(s, si, ei);
-    const hasOpening = !!b.opening?.lines.some((l) => l.amount !== 0);
+    const hasOpening = !!b.opening?.lines.some((l) => l.amount !== 0n);
     if (!hasOpening && !b.rows.some((r) => entryCheck(r).started)) continue;
     posted = true;
     const sum = summarize(b);

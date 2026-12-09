@@ -8,7 +8,7 @@ import type {
   CheckResult,
   Problem,
   RevealLevel,
-  SandboxState,
+  SandboxFile,
   TransactionRow,
 } from '@contracts';
 import { engine } from '@engine';
@@ -276,7 +276,7 @@ function ProblemFrame({
 }
 
 /** "Open in Sandbox" (the Journal) + "Open in Grid" for a board. */
-function BoardLinks({ board, prefix = '' }: { board: SandboxState; prefix?: string }) {
+function BoardLinks({ board, prefix = '' }: { board: SandboxFile; prefix?: string }) {
   const enc = engine.encodeState(board);
   return (
     <>

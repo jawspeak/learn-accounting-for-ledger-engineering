@@ -1,5 +1,5 @@
 import { useId, useRef, useState, type ReactNode } from 'react';
-import type { EntityBooks, SandboxState } from '@contracts';
+import type { EntityBooks, SandboxFile, SandboxState } from '@contracts';
 import { ChartOfAccounts } from './ChartOfAccounts';
 import { ColumnOrderToggle } from './ColumnOrderToggle';
 import { SheetGrid } from './grid/SheetGrid';
@@ -44,7 +44,8 @@ import './grid/sheet.css';
 export interface SandboxExample {
   id: string;
   label: string;
-  build(): SandboxState;
+  /** A file's state (amounts at each account's scale), loaded like an import. */
+  build(): SandboxFile;
 }
 
 export interface SandboxProps extends SandboxNav {
@@ -73,7 +74,8 @@ const clamp = (i: number, n: number) => Math.max(0, Math.min(i, n - 1));
 /** Something about to replace everything, waiting for "Yes". */
 interface Pending {
   question: string;
-  build(): SandboxState;
+  /** What replaces everything, as a file (see replaceAll). */
+  build(): SandboxFile;
   done: string;
   /** After replacing (e.g. show an import's warnings). */
   after?(): void;
@@ -137,7 +139,7 @@ export function Sandbox({
   const setBooks = (b: EntityBooks) => setBooksAt(ei, b);
 
   // Everything replaced (an example, an import, New) arrives as a file: amounts at each account's scale.
-  const replaceAll = (s: SandboxState, msg: string) => {
+  const replaceAll = (s: SandboxFile, msg: string) => {
     emit(fromFile(s));
     onScenarioSelect(0);
     onEntitySelect(0);
@@ -312,7 +314,7 @@ export function Sandbox({
                         setPending({
                           question:
                             'Start over with an empty Sandbox? (Copy the link or export first to keep your work.)',
-                          build: emptyState,
+                          build: () => persistable(emptyState()),
                           done: 'Started a new, empty Sandbox.',
                         });
                       }}

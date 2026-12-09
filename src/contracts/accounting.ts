@@ -57,29 +57,30 @@ export interface EntityCoA {
   accounts: Account[];
 }
 
-export interface Posting {
+/** `A`: the amount type — Money (a number) in the course; the Sandbox holds bigints in memory. */
+export interface Posting<A = Money> {
   accountId: AccountId;
   side: Side;
-  amount: Money;
+  amount: A;
   /** The type the learner chose for this account. Required on learner answers; omitted on authored solutions. */
   chosenType?: AccountType;
 }
 
 /** One transaction = one row in the builder. Must balance: ΣDr = ΣCr. */
-export interface TransactionRow {
+export interface TransactionRow<A = Money> {
   id: string;
   label?: string;
-  postings: Posting[];
+  postings: Posting<A>[];
 }
 
 /** Balance per account, as a positive amount on the account's normal side (negative = abnormal balance). */
-export interface BalanceLine {
+export interface BalanceLine<A = Money> {
   accountId: AccountId;
-  amount: Money;
+  amount: A;
 }
 
-export interface BalanceSheet {
-  lines: BalanceLine[];
+export interface BalanceSheet<A = Money> {
+  lines: BalanceLine<A>[];
 }
 
 /** Trial balance line: total balance shown on the Dr or Cr side. */

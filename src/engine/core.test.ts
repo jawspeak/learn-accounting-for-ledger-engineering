@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { AccountType, BookingProblem, SandboxState } from '@contracts';
+import type { AccountType, BookingProblem, SandboxFile } from '@contracts';
 import { checkEquation, computeBalances, normalSide, orderColumns, rowTotals, trialBalance } from './core';
 import { pickerAccounts } from './checker';
 import { decodeAttempt, decodeSandbox, encodeState } from './urlState';
@@ -148,7 +148,7 @@ describe('pickerAccounts', () => {
 });
 
 describe('URL codec', () => {
-  const sandbox: SandboxState = {
+  const sandbox: SandboxFile = {
     v: 3,
     title: 'Deposit',
     entities: [
@@ -196,9 +196,9 @@ describe('URL codec', () => {
     expect(decodeSandbox('%%%')).toBeNull();
     expect(decodeAttempt(encodeState(sandbox))).toBeNull();
     expect(decodeSandbox(encodeState({ v: 1, problemId: 'x' }))).toBeNull();
-    expect(decodeSandbox(encodeState({ ...sandbox, v: 4 } as unknown as SandboxState))).toBeNull();
+    expect(decodeSandbox(encodeState({ ...sandbox, v: 4 } as unknown as SandboxFile))).toBeNull();
     // Older Sandbox links (v1: one scenario; v2: entries per entity) were dropped.
-    expect(decodeSandbox(encodeState({ v: 1, scenario: '', entities: [] } as unknown as SandboxState))).toBeNull();
+    expect(decodeSandbox(encodeState({ v: 1, scenario: '', entities: [] } as unknown as SandboxFile))).toBeNull();
     const fractional = { v: 1 as const, problemId: 'x', rows: [{ id: 'r', postings: [{ accountId: 'cash', side: 'dr' as const, amount: 1.5 }] }] };
     expect(decodeAttempt(encodeState(fractional))).toBeNull();
   });

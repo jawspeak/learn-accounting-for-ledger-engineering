@@ -1,15 +1,6 @@
 import { useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react';
-import type {
-  Account,
-  AccountType,
-  BalanceSheet,
-  Money,
-  EntityBooks,
-  EventRow,
-  Side,
-} from '@contracts';
+import type { Account, AccountType, BalanceSheet, EntityBooks, EventRow, Side } from '@contracts';
 import { engine } from '@engine';
-import { cellAmount } from '../../components/builder/model';
 import {
   addAccount,
   addEntry,
@@ -25,7 +16,7 @@ import {
   updateAccount,
 } from '../model';
 import { useShowCodes } from '../codes';
-import { DEFAULT_SCALE, ScaleSelect, scaleOf, useMoney } from '../money';
+import { abs, DEFAULT_SCALE, ScaleChip, ScaleInput, scaleOf, sum, useMoney } from '../money';
 import { TagChips, TagsInput } from '../tags';
 import { ContraParentSelect, TypeOptions, useRemoveAccount } from '../EntityPanels';
 import { equalsAt, setAmount, setLabel, sheetBalance, toneOf } from './model';
@@ -130,15 +121,15 @@ export function SheetGrid({
       .filter(Boolean)
       .join(' ');
 
-  const balanceCells = (bs: BalanceSheet, key: string) =>
+  const balanceCells = (bs: BalanceSheet<bigint>, key: string) =>
     accounts.map((a, i) => {
-      const amt = bs.lines.find((l) => l.accountId === a.id)?.amount ?? 0;
+      const amt = bs.lines.find((l) => l.accountId === a.id)?.amount ?? 0n;
       const normal = engine.normalSide(a.type);
-      const shown: Side = amt < 0 ? (normal === 'dr' ? 'cr' : 'dr') : normal;
+      const shown: Side = amt < 0n ? (normal === 'dr' ? 'cr' : 'dr') : normal;
       return SIDES.map((s) => (
         <td key={`${key}-${a.id}-${s}`} className={`${colCls(i, s)} sh-num sh-bal`}>
-          {s === shown ? money.fmt(Math.abs(amt), scaleOf(a)) : money.fmt(0)}
-          {s === shown && amt < 0 && <span className="sh-abnormal"> (abnormal)</span>}
+          {s === shown ? money.fmt(abs(amt), scaleOf(a)) : money.fmt(0n)}
+          {s === shown && amt < 0n && <span className="sh-abnormal"> (abnormal)</span>}
         </td>
       ));
     });
@@ -198,6 +189,7 @@ export function SheetGrid({
                   />
                 </div>
                 <TagChips tags={a.tags} />
+                <ScaleChip scale={a.scale} />
                 <div className="sh-col-tools">
                   {manual && (
                     <>
@@ -260,7 +252,7 @@ export function SheetGrid({
                 >
                   <TypeOptions accounts={accounts} />
                 </select>
-                <ScaleSelect value={newScale} onChange={setNewScale} />
+                <ScaleInput value={newScale} onChange={setNewScale} />
                 <button type="submit" className="btn" disabled={!newName.trim()}>
                   ＋ Add
                 </button>
@@ -359,7 +351,7 @@ export function SheetGrid({
                 Opening balance
               </th>
               {accounts.map((a, i) => {
-                const amt = e.opening?.lines.find((l) => l.accountId === a.id)?.amount ?? 0;
+                const amt = e.opening?.lines.find((l) => l.accountId === a.id)?.amount ?? 0n;
                 const normal = engine.normalSide(a.type);
                 return SIDES.map((s) => (
                   <td key={`${a.id}-${s}`} className={`${colCls(i, s)} sh-num`}>
@@ -449,7 +441,7 @@ export function SheetGrid({
                         className="is-bad"
                         title={`Dr ${money.fmt(check.dr)} ≠ Cr ${money.fmt(check.cr)}`}
                       >
-                        <span aria-hidden="true">✗</span> {money.fmt(Math.abs(check.dr - check.cr))}
+                        <span aria-hidden="true">✗</span> {money.fmt(abs(check.dr - check.cr))}
                         <span className="sr-only">
                           {' '}
                           Unbalanced: debits {money.fmt(check.dr)}, credits {money.fmt(check.cr)}
@@ -463,7 +455,11 @@ export function SheetGrid({
                       <MoneyCell
                         nav={`${ri}:${FIRST_AMOUNT_COL + i * 2 + si}`}
                         label={`Entry ${n1} ${a.name} ${SIDE_WORD[s]}`}
-                        cents={cellAmount(row, a.id, s)}
+                        cents={sum(
+                          row.postings
+                            .filter((p) => p.accountId === a.id && p.side === s)
+                            .map((p) => p.amount),
+                        )}
                         scale={scaleOf(a)}
                         lines={
                           row.postings.filter(
@@ -639,10 +635,10 @@ function MoneyCell({
   lines = 1,
   scale,
 }: {
-  cents: Money;
+  cents: bigint;
   /** The account's decimal places: what can be typed, and how it's shown. */
   scale: number;
-  onChange(c: Money): void;
+  onChange(c: bigint): void;
   label: string;
   nav?: string;
   allowNegative?: boolean;
@@ -652,7 +648,7 @@ function MoneyCell({
 }) {
   const money = useMoney();
   const [draft, setDraft] = useState<string | null>(null);
-  const rest = cents === 0 ? '' : money.fmt(cents, scale);
+  const rest = cents === 0n ? '' : money.fmt(cents, scale);
   if (lines > 1)
     return (
       <span className="sh-split" title={`${lines} journal lines — edit them in the Journal`}>

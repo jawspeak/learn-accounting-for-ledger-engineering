@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
-import type { SandboxState, ScenarioBooks } from '@contracts';
+import type { SandboxFile, SandboxState } from '@contracts';
 import { engine } from '@engine';
 import { parseHash, type SandboxView } from './router';
 import SandboxRoute, { URL_DEBOUNCE_MS } from './SandboxRoute';
@@ -17,6 +17,7 @@ import {
   summarize,
   withBooks,
 } from '../sandbox/model';
+import { fromFile } from '../sandbox/money';
 
 beforeEach(() => {
   vi.useFakeTimers();
@@ -30,18 +31,27 @@ afterEach(() => {
 });
 
 /** The state currently in the URL (after the debounced write). */
-function urlState(): SandboxState | null {
+function urlState(): SandboxFile | null {
   const r = parseHash(window.location.hash);
   return r.name === 'sandbox' && r.data ? engine.decodeSandbox(r.data) : null;
 }
-/** One entity's books in one scenario, from the URL. */
-const urlBooks = (scenario: number, entityId: string): ScenarioBooks => {
-  const s = urlState()!;
-  return booksOf(
+/** One entity's books in one scenario, from the URL — amounts as numbers (cents, at these tests' scale 2). */
+const urlBooks = (scenario: number, entityId: string) => {
+  const s = fromFile(urlState()!);
+  const b = booksOf(
     s,
     scenario,
     s.entities.findIndex((e) => e.id === entityId),
   );
+  return {
+    rows: b.rows.map((r) => ({
+      ...r,
+      postings: r.postings.map((p) => ({ ...p, amount: Number(p.amount) })),
+    })),
+    opening: b.opening && {
+      lines: b.opening.lines.map((l) => ({ ...l, amount: Number(l.amount) })),
+    },
+  };
 };
 const flush = () => act(() => vi.advanceTimersByTime(URL_DEBOUNCE_MS + 10));
 const mount = (view: SandboxView, s?: SandboxState, entity = 0, scenario = 0) =>
@@ -54,7 +64,7 @@ const mount = (view: SandboxView, s?: SandboxState, entity = 0, scenario = 0) =>
     />,
   );
 /** "You and your bank": scenario 1 is "Borrow, then pay interest" (You: 2 entries; the bank: 2 entries). */
-const bank = () => EXAMPLES.find((x) => x.id === 'bank')!.build();
+const bank = () => fromFile(EXAMPLES.find((x) => x.id === 'bank')!.build());
 const LOAN = 1;
 const mountLoan = (view: SandboxView, entity = 0) => mount(view, bank(), entity, LOAN);
 
@@ -191,7 +201,7 @@ describe('Journal view (the editor)', () => {
   });
 
   it('every event shows the other side, can be marked "No entry", and flags a missing side', () => {
-    mount('journal', EXAMPLES.find((x) => x.id === 'fbo')!.build(), 0, 1); // S2 "Alice pays Bob"
+    mount('journal', fromFile(EXAMPLES.find((x) => x.id === 'fbo')!.build()), 0, 1); // S2 "Alice pays Bob"
     // Zap's E1: one linked-event button — no other entity books it ("⇄ 0"); click it for the list.
     const linked = screen.getByRole('button', { name: /^E1 in other entities/ });
     expect(linked.textContent).toMatch(/^⇄ 0/);
@@ -343,7 +353,7 @@ describe('scenarios', () => {
 
   it('a scenario whose books don’t balance shows ✗ on its tab', () => {
     const s = bank();
-    s.scenarios[0]!.events[0]!.lines.you![0]!.amount = 9900; // Dr $99 ≠ Cr $100
+    s.scenarios[0]!.events[0]!.lines.you![0]!.amount = 9900n; // Dr $99 ≠ Cr $100
     mount('journal', s);
     const tab = within(screen.getByRole('tablist', { name: 'Scenarios' })).getAllByRole('tab')[0]!;
     expect(tab.textContent).toBe('S1✗Deposit cash (doesn’t balance)');
@@ -481,7 +491,7 @@ describe('account tags', () => {
 });
 
 describe('entity codes and GL numbers', () => {
-  const zapEx = () => EXAMPLES.find((x) => x.id === 'fbo')!.build();
+  const zapEx = () => fromFile(EXAMPLES.find((x) => x.id === 'fbo')!.build());
   const optionText = (label: string) =>
     [...(screen.getByLabelText(label) as HTMLSelectElement).selectedOptions].map((o) => o.text);
 
@@ -710,8 +720,8 @@ describe('Grid view', () => {
     const lines = ev.lines.you!;
     const dr = lines.find((p) => p.side === 'dr')!;
     ev.lines.you = [
-      { ...dr, amount: 25000 },
-      { ...dr, amount: 25000 },
+      { ...dr, amount: 25000n },
+      { ...dr, amount: 25000n },
       ...lines.filter((p) => p !== dr),
     ];
     mount('grid', s, 0, LOAN);
@@ -753,15 +763,19 @@ describe('journal model', () => {
   it('the column you type in makes a line a debit or a credit; persistable drops half-written lines', () => {
     let e = addEntry(youInLoan());
     e = setLineAccount(e, 0, 1, 'cash');
-    e = setLineAmount(e, 0, 1, 1000, 'cr');
-    expect(e.rows[0]!.postings[1]).toMatchObject({ side: 'cr', amount: 1000, chosenType: 'asset' });
+    e = setLineAmount(e, 0, 1, 1000n, 'cr');
+    expect(e.rows[0]!.postings[1]).toMatchObject({
+      side: 'cr',
+      amount: 1000n,
+      chosenType: 'asset',
+    });
     // Typing under Dr instead makes it a debit; clearing the other column leaves it alone.
-    e = setLineAmount(e, 0, 1, 500, 'dr');
-    expect(e.rows[0]!.postings[1]).toMatchObject({ side: 'dr', amount: 500 });
-    e = setLineAmount(e, 0, 1, 0, 'cr');
-    expect(e.rows[0]!.postings[1]).toMatchObject({ side: 'dr', amount: 500 });
-    e = setLineAmount(e, 0, 1, 500, 'cr');
-    e = setLineAmount(e, 0, 0, 700); // an amount on a line with no account yet
+    e = setLineAmount(e, 0, 1, 500n, 'dr');
+    expect(e.rows[0]!.postings[1]).toMatchObject({ side: 'dr', amount: 500n });
+    e = setLineAmount(e, 0, 1, 0n, 'cr');
+    expect(e.rows[0]!.postings[1]).toMatchObject({ side: 'dr', amount: 500n });
+    e = setLineAmount(e, 0, 1, 500n, 'cr');
+    e = setLineAmount(e, 0, 0, 700n); // an amount on a line with no account yet
     const s = persistable(withBooks(bank(), LOAN, 0, e));
     expect(s.scenarios[LOAN]!.events[0]!.lines.you).toEqual([
       { accountId: 'cash', side: 'cr', amount: 500 },
@@ -773,11 +787,11 @@ describe('journal model', () => {
     expect(entryCheck(e.rows[0]!)).toMatchObject({ started: false, balanced: false });
     expect(summarize(e).unbalancedRows).toEqual([]);
     e = setLineAccount(e, 0, 0, 'cash');
-    e = setLineAmount(e, 0, 0, 300);
-    e = setLineAmount(e, 0, 1, 300); // amount typed, but no account on the credit line
+    e = setLineAmount(e, 0, 0, 300n);
+    e = setLineAmount(e, 0, 1, 300n); // amount typed, but no account on the credit line
     expect(entryCheck(e.rows[0]!)).toMatchObject({
-      dr: 300,
-      cr: 0,
+      dr: 300n,
+      cr: 0n,
       missingAccount: 1,
       balanced: false,
     });
@@ -831,12 +845,50 @@ describe('account scale (decimal places)', () => {
     // Balanced across scales: no ✗.
     expect(document.querySelector('.jx-status')).toBeNull();
     flush();
-    expect(urlBooks(0, 'you').rows[0]!.postings).toEqual([
+    expect(urlState()!.scenarios[0]!.events[0]!.lines.you).toEqual([
       { accountId: 'cash', side: 'dr', amount: 123 },
       { accountId: 'fees', side: 'cr', amount: 12300 },
     ]);
     fireEvent.blur(screen.getByLabelText('Entry 1 line 2 credit'));
     expect(screen.getByLabelText<HTMLInputElement>('Entry 1 line 2 credit').value).toBe('$1.2300');
+  });
+
+  it('scale 18 is exact: typed to the last digit, balanced, saved as digits, and marked with a chip', () => {
+    const s = emptyState();
+    s.entities[0]!.accounts = [
+      { id: 'cash', name: 'Cash', type: 'asset', scale: 2 },
+      { id: 'eth', name: 'ETH', type: 'asset', scale: 18 },
+      { id: 'staking', name: 'Staking Rewards', type: 'revenue', scale: 18 },
+    ];
+    mount('journal', s);
+    fireEvent.change(screen.getByLabelText('Entry 1 line 1 account'), { target: { value: 'eth' } });
+    fireEvent.change(screen.getByLabelText('Entry 1 line 1 debit'), {
+      target: { value: '1.000000000000000001' },
+    });
+    fireEvent.change(screen.getByLabelText('Entry 1 line 2 account'), {
+      target: { value: 'staking' },
+    });
+    fireEvent.change(screen.getByLabelText('Entry 1 line 2 credit'), {
+      target: { value: '1.000000000000000001' },
+    });
+    expect(document.querySelector('.jx-status')).toBeNull(); // balanced, exactly
+    flush();
+    expect(urlState()!.scenarios[0]!.events[0]!.lines.you!.map((p) => p.amount)).toEqual([
+      '1000000000000000001',
+      '1000000000000000001',
+    ]);
+    // A tiny chip beside accounts that aren't cents.
+    const line = screen.getByLabelText('Entry 1 line 1 account').closest('td')!;
+    expect(line.querySelector('.sbx-scale-chip')!.textContent).toBe('18 dp');
+    const chart = screen.getByRole('table', { name: /^Chart of accounts/ });
+    expect(
+      within(chart).getByRole('rowheader', { name: /^Cash/ }).querySelector('.sbx-scale-chip'),
+    ).toBeNull();
+    // The scale field takes a number up to 18.
+    fireEvent.click(screen.getByText(/^Accounts \(/));
+    const scale = screen.getByLabelText<HTMLInputElement>('New account scale (decimal places)');
+    fireEvent.change(scale, { target: { value: '30' } });
+    expect(scale.value).toBe('18');
   });
 
   it('the scale is chosen when an account is created (default 2), shown in Accounts, and fixed', () => {

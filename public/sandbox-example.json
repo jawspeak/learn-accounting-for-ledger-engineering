@@ -25,6 +25,14 @@
           "number": "1500"
         },
         {
+          "id": "loyalty-tokens",
+          "name": "Loyalty Tokens",
+          "type": "asset",
+          "scale": 18,
+          "number": "1200",
+          "description": "A token with 18 decimals: amounts are digit strings (1000000000000000000 = $1)."
+        },
+        {
           "id": "accounts-payable",
           "name": "Accounts Payable",
           "type": "liability",
@@ -124,8 +132,12 @@
               "amount": 50000
             },
             {
+              "accountId": "loyalty-tokens",
+              "amount": "1000000000000000000"
+            },
+            {
               "accountId": "owner-capital",
-              "amount": 50000
+              "amount": 50100
             }
           ]
         },

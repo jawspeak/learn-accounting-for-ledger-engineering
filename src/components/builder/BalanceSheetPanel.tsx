@@ -16,8 +16,6 @@ export interface BalanceSheetPanelProps {
   highlighted?: Set<AccountId>;
   /** Mark lines that differ from this balance sheet (the opening) and show the change. */
   compareTo?: BalanceSheet;
-  /** How to show an amount (an account's, or a total when `accountId` is absent); default whole dollars and cents. */
-  format?(amount: Money, accountId?: AccountId): string;
 }
 
 type Section = 'assets' | 'liabilities' | 'equity';
@@ -38,17 +36,7 @@ const REDUCES = new Set<AccountType>(['contra-asset', 'contra-liability', 'contr
 const SECTION_LABEL: Record<Section, string> = { assets: 'Assets', liabilities: 'Liabilities', equity: 'Equity' };
 
 /** Grouped balance sheet with totals and a live A = L + E indicator (text + icon, never color only). */
-export function BalanceSheetPanel({
-  title,
-  bs,
-  accountIds,
-  typeOf,
-  nameOf,
-  onChange,
-  highlighted,
-  compareTo,
-  format = (amount) => formatDollars(amount),
-}: BalanceSheetPanelProps) {
+export function BalanceSheetPanel({ title, bs, accountIds, typeOf, nameOf, onChange, highlighted, compareTo }: BalanceSheetPanelProps) {
   const amountOf = new Map(bs.lines.map((l) => [l.accountId, l.amount]));
   const beforeOf = compareTo ? new Map(compareTo.lines.map((l) => [l.accountId, l.amount])) : null;
   /** Change vs. the opening; only for lines that have a value (a blank learner input is "unanswered", not 0). */
@@ -101,7 +89,7 @@ export function BalanceSheetPanel({
                           <span className={`tab-bs-delta ${delta > 0 ? 'is-up' : 'is-down'}`}>
                             <span aria-hidden="true">{delta > 0 ? ' ▲ ' : ' ▼ '}</span>
                             <span className="sr-only">{delta > 0 ? ' up ' : ' down '}</span>
-                            {format(Math.abs(delta), id)}
+                            {formatDollars(Math.abs(delta))}
                           </span>
                         )}
                       </span>
@@ -115,7 +103,7 @@ export function BalanceSheetPanel({
                           onCentsChange={(c, blank) => setLine(id, c, blank)}
                         />
                       ) : (
-                        <span className="tab-bs-amt">{REDUCES.has(t) && amt !== 0 ? `(${format(amt, id)})` : format(amt, id)}</span>
+                        <span className="tab-bs-amt">{REDUCES.has(t) && amt !== 0 ? `(${formatDollars(amt)})` : formatDollars(amt)}</span>
                       )}
                       {hl && <span className="sr-only"> (flagged)</span>}
                     </li>
@@ -125,7 +113,7 @@ export function BalanceSheetPanel({
             )}
             <p className="tab-bs-total">
               <span>Total {SECTION_LABEL[s].toLowerCase()}</span>
-              <span>{format(totals[s])}</span>
+              <span>{formatDollars(totals[s])}</span>
             </p>
           </div>
         );
@@ -135,7 +123,7 @@ export function BalanceSheetPanel({
         {eq.balanced ? 'A = L + E' : 'A ≠ L + E'}
         <span className="tab-eq-detail">
           {' '}
-          {format(eq.assets)} {eq.balanced ? '=' : '≠'} {format(eq.liabilities)} + {format(eq.equity)}
+          {formatDollars(eq.assets)} {eq.balanced ? '=' : '≠'} {formatDollars(eq.liabilities)} + {formatDollars(eq.equity)}
         </span>
         <span className="sr-only">{eq.balanced ? ' (balanced)' : ' (not balanced)'}</span>
       </p>

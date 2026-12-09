@@ -2,13 +2,12 @@
 import type {
   Account,
   BookingProblem,
-  EntityBooks,
-  SandboxState,
+  SandboxFile,
   TransactionRow,
 } from '@contracts';
 import { engine } from '@engine';
 import { entities, problems } from '@content';
-import { stateFromBooks } from '../sandbox';
+import { stateFromBooks, type FileBooks } from '../sandbox';
 
 /** Fill chosenType on authored rows so the builder can show them. */
 export function withTypes(rows: TransactionRow[], accounts: Account[]): TransactionRow[] {
@@ -26,7 +25,7 @@ export function sandboxEntity(
   problem: BookingProblem,
   accounts: Account[],
   rows: TransactionRow[],
-): EntityBooks {
+): FileBooks {
   const used = new Set<string>();
   rows.forEach((r) => r.postings.forEach((p) => used.add(p.accountId)));
   problem.opening?.lines.forEach((l) => used.add(l.accountId));
@@ -75,7 +74,7 @@ export function boardFor(
   accounts: Account[],
   rows: TransactionRow[],
   withPair: boolean,
-): SandboxState {
+): SandboxFile {
   const books = [sandboxEntity(problem, accounts, rows)];
   const pair =
     withPair && problem.perspectivePairId ? problems[problem.perspectivePairId] : undefined;

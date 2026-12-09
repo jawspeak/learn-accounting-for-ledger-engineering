@@ -628,3 +628,29 @@
 .sbx-agent-hint .btn {
   margin-left: 0.25rem;
 }
+
+/* An account's precision when it isn't cents: "4 dp" — tiny, beside its tags. */
+.sbx-scale-chip {
+  display: inline-block;
+  margin: 0 0.2rem;
+  padding: 0 0.3rem;
+  border: 1px dashed var(--border);
+  border-radius: 3px;
+  color: var(--muted);
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  cursor: help;
+}
+.sh-head .sbx-scale-chip {
+  margin-top: 0.1rem;
+}
+/* A new account's scale: a small number field, "2 dp". */
+.sbx-scale-input {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2rem;
+}
+.sbx-scale-input input {
+  width: 3.5em;
+}

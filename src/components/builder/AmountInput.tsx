@@ -13,15 +13,7 @@ type Props = Omit<InputHTMLAttributes<HTMLInputElement>, 'value' | 'onChange'> &
   showZero?: boolean;
   /** Read like money when not being edited ("$1,200.50"); the plain number appears on focus. */
   formatAtRest?: boolean;
-  /** Parse and show amounts another way (the Sandbox: an account's decimal places); default dollars and cents. */
-  codec?: AmountCodec;
 };
-
-export interface AmountCodec {
-  toInput(amount: Money): string;
-  format(amount: Money): string;
-  parse(text: string, allowNegative?: boolean): Money | null;
-}
 
 /**
  * Dollar input that stores integer cents: whole dollars, or dollars and cents with `allowCents`. Other keystrokes
@@ -34,19 +26,17 @@ export function AmountInput({
   allowCents,
   showZero,
   formatAtRest,
-  codec,
   onFocus,
   onBlur,
   ...rest
 }: Props) {
   const [draft, setDraft] = useState<string | null>(null);
-  const toInput = codec?.toInput ?? centsToInput;
-  const shown = showZero && cents === 0 ? '0' : toInput(cents);
-  const atRest = formatAtRest && cents !== 0 ? (codec?.format ?? formatDollars)(cents) : shown;
+  const shown = showZero && cents === 0 ? '0' : centsToInput(cents);
+  const atRest = formatAtRest && cents !== 0 ? formatDollars(cents) : shown;
   return (
     <input
       type="text"
-      inputMode={allowNegative ? 'text' : allowCents || codec ? 'decimal' : 'numeric'}
+      inputMode={allowNegative ? 'text' : allowCents ? 'decimal' : 'numeric'}
       autoComplete="off"
       {...rest}
       value={draft ?? atRest}
@@ -59,9 +49,7 @@ export function AmountInput({
         onBlur?.(e);
       }}
       onChange={(e) => {
-        const parsed = codec
-          ? codec.parse(e.target.value, allowNegative)
-          : parseDollars(e.target.value, { allowNegative, allowCents });
+        const parsed = parseDollars(e.target.value, { allowNegative, allowCents });
         if (parsed === null) return;
         const blank = e.target.value.trim() === '';
         setDraft(e.target.value);

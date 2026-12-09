@@ -15,7 +15,7 @@ import type {
 } from './accounting';
 import type { CheckResult } from './diagnostics';
 import type { BookingProblem, Problem } from './problem';
-import type { AttemptState, SandboxState } from './state';
+import type { AttemptState, SandboxFile } from './state';
 
 export interface RowTotals {
   dr: Money;
@@ -87,7 +87,7 @@ export interface EngineApi {
   checkProblem(problem: Problem, attempt: AttemptState, entities: Record<string, EntityCoA>): CheckResult;
   /** Accounts offered in a booking problem's picker, alphabetical by name, deterministic. */
   pickerAccounts(problem: BookingProblem, entity: EntityCoA): Account[];
-  encodeState(state: SandboxState | AttemptState): string;
-  decodeSandbox(encoded: string): SandboxState | null;
+  encodeState(state: SandboxFile | AttemptState): string;
+  decodeSandbox(encoded: string): SandboxFile | null;
   decodeAttempt(encoded: string): AttemptState | null;
 }

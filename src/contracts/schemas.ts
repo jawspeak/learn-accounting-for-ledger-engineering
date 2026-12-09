@@ -39,9 +39,9 @@ export const accountSchema = z
   .object(accountFields)
   .refine(contraNeedsParent, 'contra accounts need contraOf');
 
-/** A Sandbox account: every one has a scale — its amounts' decimal places (2 = cents), 0–8. */
+/** A Sandbox account: every one has a scale — its amounts' decimal places (2 = cents), 0–18. */
 export const sandboxAccountSchema = z
-  .object({ ...accountFields, scale: z.number().int().min(0).max(8) })
+  .object({ ...accountFields, scale: z.number().int().min(0).max(18) })
   .refine(contraNeedsParent, 'contra accounts need contraOf');
 
 export const entitySchema = z.object({
@@ -235,6 +235,26 @@ export const sectionSchema = z.object({
   problemIds: z.array(z.string()),
 });
 
+/** A Sandbox file's amount: an integer at its account's scale — a JSON number, or a string of digits when it's too
+ *  big to be exact as a number (beyond 2^53, e.g. at scale 18). */
+const fileAmount = z.union([
+  z.number().int(),
+  z.string().regex(/^-?\d+$/, 'an integer, as digits'),
+]);
+const positiveFileAmount = fileAmount.refine(
+  (a) => (typeof a === 'number' ? a > 0 : /^\d+$/.test(a) && BigInt(a) > 0n),
+  'must be greater than 0',
+);
+const sandboxPostingSchema = z.object({
+  accountId: id,
+  side: sideSchema,
+  amount: positiveFileAmount,
+  chosenType: accountTypeSchema.optional(),
+});
+const sandboxBalanceSheetSchema = z.object({
+  lines: z.array(z.object({ accountId: id, amount: fileAmount })),
+});
+
 export const sandboxStateSchema = z.object({
   v: z.literal(3),
   title: z.string().optional(),
@@ -260,11 +280,11 @@ export const sandboxStateSchema = z.object({
           z.object({
             id: z.string().min(1),
             label: z.string().optional(),
-            lines: z.record(z.string(), z.array(postingSchema)),
+            lines: z.record(z.string(), z.array(sandboxPostingSchema)),
             none: z.array(z.string()).optional(),
           }),
         ),
-        opening: z.record(z.string(), balanceSheetSchema),
+        opening: z.record(z.string(), sandboxBalanceSheetSchema),
       }),
     )
     .min(1),

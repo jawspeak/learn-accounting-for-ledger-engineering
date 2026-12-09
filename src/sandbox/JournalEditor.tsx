@@ -1,9 +1,16 @@
 import { useState, useSyncExternalStore } from 'react';
 import type { Account, AccountType, EntityBooks, EventRow, Posting, Side } from '@contracts';
 import { engine } from '@engine';
-import { AmountInput } from '../components/builder/AmountInput';
 import { useScrollToAt } from '../lib/useScrollToAt';
-import { DEFAULT_SCALE, ScaleSelect, codecFor, scaleOf, useMoney, zeroAt } from './money';
+import {
+  DEFAULT_SCALE,
+  ScaledInput,
+  ScaleInput,
+  scaleOf,
+  useMoney,
+  zeroAt,
+  ScaleChip,
+} from './money';
 import {
   addAccount,
   addEntry,
@@ -221,7 +228,7 @@ export function JournalEditor({
       }),
     });
 
-  const accountSelect = (p: Posting, ri: number, li: number, label: string) => (
+  const accountSelect = (p: Posting<bigint>, ri: number, li: number, label: string) => (
     <select
       aria-label={`${label} account`}
       // Reads as plain text once chosen; looks like a control on hover / focus.
@@ -436,6 +443,7 @@ export function JournalEditor({
                             return a ? (
                               <span className="jx-acct-type">
                                 <TagChips tags={a.tags} />
+                                <ScaleChip scale={a.scale} />
                                 {typeLabel(a.type)}
                               </span>
                             ) : null;
@@ -465,23 +473,18 @@ export function JournalEditor({
                       {SIDES.map((s) => (
                         <td key={s} className="jx-amt">
                           <span className="jx-amt-row">
-                            <AmountInput
+                            <ScaledInput
                               className="jx-amount jx-quiet"
                               aria-label={`${line} ${s === 'dr' ? 'debit' : 'credit'}`}
-                              allowCents
-                              formatAtRest
                               // Typed and shown at the line's account's scale (2 decimals until one is chosen).
-                              codec={codecFor(
-                                money,
-                                scaleOf(accounts.find((a) => a.id === p.accountId)),
-                              )}
+                              scale={scaleOf(accounts.find((a) => a.id === p.accountId))}
                               placeholder={
-                                p.side === s && p.amount === 0
+                                p.side === s && p.amount === 0n
                                   ? zeroAt(scaleOf(accounts.find((a) => a.id === p.accountId)))
                                   : ''
                               }
-                              cents={p.side === s ? p.amount : 0}
-                              onCentsChange={(c) => onChange(setLineAmount(e, ri, li, c, s))}
+                              amount={p.side === s ? p.amount : 0n}
+                              onAmount={(c) => onChange(setLineAmount(e, ri, li, c, s))}
                             />
                             {/* Beside the amount: ▲ it increases the account, ▼ it decreases it. */}
                             <EffectMark
@@ -524,7 +527,7 @@ export function JournalEditor({
  * it (hidden while you edit the amount). The tooltip names the account's type: "Asset — this debit increases
  * Cash: FBO Account".
  */
-function EffectMark({ account, line }: { account?: Account; line: Posting }) {
+function EffectMark({ account, line }: { account?: Account; line: Posting<bigint> }) {
   if (!account || !(line.amount > 0)) return <span className="jx-eff" aria-hidden="true" />;
   const up = line.side === engine.normalSide(account.type);
   const what = `${typeLabel(account.type)} — this ${line.side === 'dr' ? 'debit' : 'credit'} ${
@@ -579,7 +582,7 @@ function NewAccountForm({
         {/* Contra types only when there's something to reduce (the parent is picked; change it in Accounts). */}
         <TypeOptions accounts={entity.accounts} />
       </select>
-      <ScaleSelect value={scale} onChange={setScale} />
+      <ScaleInput value={scale} onChange={setScale} />
       {show && (
         <input
           aria-label="New account GL number"

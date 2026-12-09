@@ -16,8 +16,9 @@ The Sandbox imports one JSON file (⋯ Sandbox menu → Import). The format is d
    `name`, `type` (asset, liability, equity, revenue, expense, dividend, or contra-* with `contraOf`). Entity `code`
    and account `number` are optional; use the user's numbering if they have one — don't invent a convention.
    Accounts can also carry short free-form `tags` (["GL Acct", "review"]) for discussion.
-   Every account needs a `scale` (decimal places, usually 2 = cents); amounts are integers at their account's
-   scale (scale 2: 100 = $1.00; scale 4: 12345 = $1.2345), and entries balance as amounts across scales.
+   Every account needs a `scale` (decimal places 0–18, usually 2 = cents); amounts are integers at their account's
+   scale (scale 2: 100 = $1.00; scale 4: 12345 = $1.2345), and entries balance as amounts across scales. Past
+   2^53 (e.g. at scale 18) write the amount as a string of digits: `"amount": "1000000000000000000"`.
 3. **Write the scenarios**: a `title`, a markdown `text` telling the story, each entity's `opening` balances (cents,
    on the account's normal side), and `events` in order.
 4. **Book each event in every entity it touches** — `lines[entityId]` is that entity's journal entry: `{ accountId,

@@ -5,15 +5,14 @@ import type {
   AccountId,
   AccountType,
   BalanceSheet,
-  Money,
   EntityBooks,
   EventRow,
   Side,
   TransactionRow,
 } from '@contracts';
-import { engine } from '@engine';
 import { setCell } from '../../components/builder/model';
 import { postedRows, typeResolver } from '../model';
+import { computeBalances } from '../money';
 
 /** Colour family for a type's header badge (contras share their parent's family). */
 export type Tone = 'asset' | 'liability' | 'equity' | 'revenue' | 'expense' | 'dividend';
@@ -41,7 +40,7 @@ export function toneOf(t: AccountType): Tone {
 export function updateRow(
   e: EntityBooks,
   i: number,
-  f: (r: TransactionRow) => TransactionRow,
+  f: (r: TransactionRow<bigint>) => TransactionRow<bigint>,
 ): EntityBooks {
   return { ...e, rows: e.rows.map((r, j) => (j === i ? f(r) : r)) };
 }
@@ -52,7 +51,7 @@ export function setAmount(
   i: number,
   accountId: AccountId,
   side: Side,
-  cents: Money,
+  cents: bigint,
 ): EntityBooks {
   const type = e.accounts.find((a) => a.id === accountId)?.type ?? 'asset';
   // Typing an amount means this event does touch these books after all.
@@ -73,8 +72,8 @@ export function setLabel(e: EntityBooks, i: number, label: string): EntityBooks 
 }
 
 /** Balance per account on its normal side (opening + every posted line) — the same numbers the T-accounts show. */
-export function sheetBalance(e: EntityBooks): BalanceSheet {
-  return engine.computeBalances(postedRows(e.rows), typeResolver(e), e.opening);
+export function sheetBalance(e: EntityBooks): BalanceSheet<bigint> {
+  return computeBalances(postedRows(e.rows), typeResolver(e), e.opening);
 }
 
 /** Index of the first right-hand (liability/equity) account, when the columns are in A ‖ L/E order; else -1. */

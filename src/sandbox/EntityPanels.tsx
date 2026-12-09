@@ -2,9 +2,17 @@
  *  and the small account controls every view uses (type options, "reduces…", remove-with-confirm). */
 import { createContext, Fragment, useContext, useId, useState } from 'react';
 import type { Account, AccountId, AccountType, EntityBooks } from '@contracts';
-import { engine } from '@engine';
 import { accountLabel, useShowCodes } from './codes';
-import { DEFAULT_SCALE, ScaleSelect, scaleHint, scaleOf, useMoney } from './money';
+import {
+  abs,
+  checkEquation,
+  DEFAULT_SCALE,
+  ScaleChip,
+  ScaleInput,
+  scaleOf,
+  smallestAt,
+  useMoney,
+} from './money';
 import { TagChips, TagsInput } from './tags';
 import {
   ACCOUNT_TYPES,
@@ -292,7 +300,7 @@ export function AccountsEditor({
                   </td>
                   <td
                     className="sbx-scale"
-                    title={`${scaleHint(scaleOf(a))} — fixed when the account was created`}
+                    title={`Smallest amount ${smallestAt(scaleOf(a))} — fixed when the account was created`}
                   >
                     {scaleOf(a)}
                   </td>
@@ -384,7 +392,7 @@ export function AccountsEditor({
         >
           <TypeOptions accounts={entity.accounts} />
         </select>
-        <ScaleSelect value={scale} onChange={setScale} />
+        <ScaleInput value={scale} onChange={setScale} />
         <ContraParentSelect
           label="New account reduces"
           accounts={entity.accounts}
@@ -434,12 +442,13 @@ export function OpeningEditor({
   const amountOf = (id: string) => entity.opening?.lines.find((l) => l.accountId === id)?.amount;
   const accounts = orderedAccounts(entity);
   const inGroup = (g: BsGroup) => accounts.filter((a) => groupOf(a.type) === g);
-  const eq = engine.checkEquation(entity.opening ?? { lines: [] }, typeResolver(entity));
+  const eq = checkEquation(entity.opening ?? { lines: [] }, typeResolver(entity));
   const row = (a: Account) => (
     <tr key={a.id} className="sbx-bs-acct">
       <th scope="row">
         {accountLabel(a, show)}
         <TagChips tags={a.tags} />
+        <ScaleChip scale={a.scale} />
         {(a.type.startsWith('contra-') || a.type === 'dividend' || a.type === 'expense') && (
           <span className="note"> ({typeLabel(a.type).toLowerCase()})</span>
         )}
@@ -454,7 +463,7 @@ export function OpeningEditor({
       </td>
     </tr>
   );
-  const total = (label: string, cents: number) => (
+  const total = (label: string, cents: bigint) => (
     <tr className="sbx-bs-total">
       <th scope="row">{label}</th>
       <td className="sbx-bs-amt">{money.fmt(cents)}</td>
@@ -515,7 +524,7 @@ export function OpeningEditor({
               <Mark ok={eq.balanced} /> A = L + E
               {eq.balanced
                 ? ''
-                : ` — off by ${money.fmt(Math.abs(eq.assets - eq.liabilities - eq.equity))}`}
+                : ` — off by ${money.fmt(abs(eq.assets - eq.liabilities - eq.equity))}`}
             </td>
           </tr>
         </tfoot>
@@ -541,10 +550,10 @@ function OpeningInput({
   onCents,
 }: {
   label: string;
-  cents?: number;
+  cents?: bigint;
   /** The account's decimal places: what can be typed, and how it's shown. */
   scale: number;
-  onCents(c: number | null): void;
+  onCents(c: bigint | null): void;
 }) {
   const money = useMoney();
   const [draft, setDraft] = useState<string | null>(null);

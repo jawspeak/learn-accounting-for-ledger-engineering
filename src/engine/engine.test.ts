@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { engine } from '@engine';
 import { entities, problems } from '@content';
-import type { BookingProblem, SandboxState } from '@contracts';
+import type { BookingProblem, SandboxFile } from '@contracts';
 
 const you = entities['you']!;
 const p = problems['03-cash-to-checking'] as BookingProblem;
@@ -59,7 +59,7 @@ describe('engine (phase-0 baseline)', () => {
   });
 
   it('URL state round-trips', () => {
-    const s: SandboxState = {
+    const s: SandboxFile = {
       v: 3,
       entities: [{ id: 'e', name: 'E', accounts: [], showBalanceSheets: false }],
       scenarios: [{ id: 's', title: 'S', text: 'hi', events: [], opening: {} }],

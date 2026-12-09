@@ -3,9 +3,9 @@
  * Sandbox is meant to be used — write every scenario, and the chart of accounts they need emerges. Every entry
  * balances and A = L + E holds in every scenario's books (see model.test.ts).
  */
-import type { Account, AccountId, EntityBooks, Posting, SandboxState, Side } from '@contracts';
+import type { Account, AccountId, Posting, SandboxFile, Side } from '@contracts';
 import { entities } from '@content';
-import { stateFromBooks } from '../src/sandbox';
+import { stateFromBooks, type FileBooks } from '../src/sandbox';
 
 const $ = (dollars: number) => dollars * 100;
 
@@ -32,8 +32,8 @@ function books(
   entries: [label: string, ...postings: [AccountId, Side, number][]][],
   opening?: [AccountId, number][],
   showBalanceSheets = true,
-): EntityBooks {
-  const b: EntityBooks = {
+): FileBooks {
+  const b: FileBooks = {
     id,
     name,
     accounts,
@@ -53,7 +53,7 @@ const bankName = () => entities.bank?.name ?? 'First Example Bank';
 const youName = () => entities.you?.name ?? 'You';
 
 // ============ 1. You and your bank ============
-function youAndYourBank(): SandboxState {
+function youAndYourBank(): SandboxFile {
   const you = fromEntity('you', [
     { id: 'cash', name: 'Cash', type: 'asset', subtitle: 'In your wallet' },
     { id: 'checking', name: 'Checking Account', type: 'asset', subtitle: 'At the bank' },
@@ -168,7 +168,7 @@ function youAndYourBank(): SandboxState {
 }
 
 // ============ 2. Zap: a wallet on an FBO account ============
-function zapWallet(): SandboxState {
+function zapWallet(): SandboxFile {
   const zap: Account[] = [
     {
       id: 'operating-cash',
@@ -394,7 +394,7 @@ function zapWallet(): SandboxState {
 }
 
 // ============ 3. A payroll provider (best in the Grid view) ============
-function payroll(): SandboxState {
+function payroll(): SandboxFile {
   const provider: Account[] = [
     { id: 'cash', name: 'Cash', type: 'asset', subtitle: 'Bank account' },
     {
@@ -501,7 +501,7 @@ function payroll(): SandboxState {
   ]);
 }
 
-export const EXAMPLES: { id: string; label: string; build: () => SandboxState }[] = [
+export const EXAMPLES: { id: string; label: string; build: () => SandboxFile }[] = [
   { id: 'bank', label: 'You and your bank (3 scenarios)', build: youAndYourBank },
   {
     id: 'fbo',
