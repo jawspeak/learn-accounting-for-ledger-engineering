@@ -17,7 +17,16 @@ import {
   nameTaken,
 } from '../model';
 import { useShowCodes } from '../codes';
-import { abs, DEFAULT_SCALE, ScaleChip, ScaleInput, scaleOf, sum, useMoney } from '../money';
+import {
+  abs,
+  DEFAULT_SCALE,
+  leadingZero,
+  ScaleChip,
+  ScaleInput,
+  scaleOf,
+  sum,
+  useMoney,
+} from '../money';
 import { TagsField } from '../tags';
 import { ContraParentSelect, NameTaken, TypeOptions, useRemoveAccount } from '../EntityPanels';
 import { equalsAt, setAmount, setLabel, sheetBalance, toneOf } from './model';
@@ -717,9 +726,10 @@ function MoneyCell({
       onFocus={() => setDraft(money.input(cents))}
       onBlur={() => setDraft(null)}
       onChange={(ev) => {
-        const parsed = money.parse(ev.target.value, scale, allowNegative);
+        const typed = leadingZero(ev.target.value);
+        const parsed = money.parse(typed, scale, allowNegative);
         if (parsed === null) return;
-        setDraft(ev.target.value);
+        setDraft(typed);
         if (parsed !== cents) onChange(parsed);
       }}
     />

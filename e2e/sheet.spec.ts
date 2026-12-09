@@ -137,3 +137,20 @@ test('one account order and one set of rows across the views', async ({ page }) 
   await expect(page.getByLabel('Entry 3 description')).toHaveValue('Credit Foo Employee 2');
   w.assertClean();
 });
+
+test('an amount can start with its decimal point: ".05" types as 0.05', async ({ page }) => {
+  const w = watchErrors(page);
+  await page.goto('/#/sandbox');
+  await loadExample(page, 'bank');
+  await page.getByRole('button', { name: /Add entry/ }).click();
+  await page.getByLabel('Entry 2 line 1 account').selectOption({ label: 'Cash' });
+  const debit = page.getByLabel('Entry 2 line 1 debit');
+  await debit.click();
+  await debit.pressSequentially('.');
+  await expect(debit).toHaveValue('0.');
+  await debit.pressSequentially('05');
+  await expect(debit).toHaveValue('0.05');
+  await debit.blur();
+  await expect(debit).toHaveValue('$0.05');
+  w.assertClean();
+});

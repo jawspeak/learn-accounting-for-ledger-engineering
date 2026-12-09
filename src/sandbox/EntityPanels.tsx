@@ -7,6 +7,7 @@ import {
   abs,
   checkEquation,
   DEFAULT_SCALE,
+  leadingZero,
   ScaleChip,
   ScaleInput,
   scaleOf,
@@ -593,7 +594,7 @@ function OpeningInput({
       onFocus={() => setDraft(rest)}
       onBlur={() => setDraft(null)}
       onChange={(e) => {
-        const raw = e.target.value;
+        const raw = leadingZero(e.target.value);
         if (raw.trim() === '') {
           setDraft('');
           return onCents(null);

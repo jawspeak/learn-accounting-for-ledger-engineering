@@ -78,6 +78,14 @@ export function unitsToInput(units: bigint, unit: number): string {
 }
 
 /**
+ * What's typed in an amount field, with a 0 before a leading decimal point: "." → "0.", "-.5" → "-0.5" — so
+ * ".01" can be typed from its first keystroke, and the field shows what it means.
+ */
+export function leadingZero(typed: string): string {
+  return typed.replace(/^(\s*-?)\./, '$10.');
+}
+
+/**
  * Typed money → an amount at `unit`, allowing at most `scale` decimals ("1.2345" at scale 4; "1.23" at scale 2;
  * "1.234" at scale 2 is rejected). Accepts "$1,200.50", "44.", ".5". Empty (or a lone "-") → 0; invalid → null.
  */
@@ -362,9 +370,10 @@ export function ScaledInput({
         rest.onBlur?.(e);
       }}
       onChange={(e) => {
-        const parsed = money.parse(e.target.value, scale, allowNegative);
+        const typed = leadingZero(e.target.value);
+        const parsed = money.parse(typed, scale, allowNegative);
         if (parsed === null) return;
-        setDraft(e.target.value);
+        setDraft(typed);
         if (parsed !== amount) onAmount(parsed);
       }}
     />

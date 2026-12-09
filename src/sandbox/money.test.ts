@@ -4,6 +4,7 @@ import { schemas } from '@contracts';
 import {
   formatUnits,
   fromFile,
+  leadingZero,
   parseUnits,
   rowTotals,
   toFile,
@@ -35,6 +36,14 @@ describe('amounts at a scale', () => {
     expect(parseUnits('-3.10', 2, 2, true)).toBe(-310n);
     expect(parseUnits('-3.10', 2, 2)).toBeNull();
     expect(parseUnits('', 4, 4)).toBe(0n);
+    // A leading decimal point gets its 0, so ".01" can be typed from the first keystroke.
+    expect(leadingZero('.')).toBe('0.');
+    expect(leadingZero('.001')).toBe('0.001');
+    expect(leadingZero('-.5')).toBe('-0.5');
+    expect(leadingZero('1.5')).toBe('1.5');
+    expect(parseUnits(leadingZero('.'), 3, 3)).toBe(0n);
+    expect(parseUnits(leadingZero('.001'), 3, 3)).toBe(1n);
+    expect(parseUnits(leadingZero('-.'), 2, 2, true)).toBe(0n);
     expect(unitsToInput(12300n, 4)).toBe('1.23');
     expect(unitsToInput(-30n, 4)).toBe('-0.003');
   });
