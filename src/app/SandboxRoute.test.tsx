@@ -363,9 +363,11 @@ describe('scenarios', () => {
     mount('journal', bank());
     const line = screen.getByRole('button', { name: /You walk into First Example Bank/ });
     expect(line.getAttribute('aria-expanded')).toBe('false');
-    expect(screen.queryByText(/it now owes you \$100/)).toBeNull();
+    // (The whole story is also in the print-only heading; this is the one on screen.)
+    const scenarios = within(screen.getByRole('region', { name: 'Scenarios' }));
+    expect(scenarios.queryByText(/it now owes you \$100/)).toBeNull();
     fireEvent.click(line);
-    expect(screen.getByText(/it now owes you \$100/)).toBeTruthy();
+    expect(scenarios.getByText(/it now owes you \$100/)).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
     expect(
       (screen.getByLabelText('Scenario text (markdown)') as HTMLTextAreaElement).value,

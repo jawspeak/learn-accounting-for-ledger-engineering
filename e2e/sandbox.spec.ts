@@ -123,3 +123,36 @@ test('the Sandbox menu points agents to the format, and copies a prompt for them
   expect(copied).toContain('Import');
   w.assertClean();
 });
+
+test('Print… prints the books under a heading, without the app or the controls', async ({
+  page,
+}) => {
+  const w = watchErrors(page);
+  await page.goto('/#/sandbox');
+  await page.getByRole('button', { name: 'Sandbox menu' }).click();
+  await page.getByLabel('Example scenarios:').selectOption('fbo');
+  await page.getByRole('button', { name: 'Yes, replace' }).click();
+  // The menu item opens the browser's print dialog.
+  await page.evaluate(() => {
+    (window as unknown as { printed: number }).printed = 0;
+    window.print = () => void (window as unknown as { printed: number }).printed++;
+  });
+  await page.getByRole('button', { name: 'Sandbox menu' }).click();
+  await page.getByRole('button', { name: 'Print…' }).click();
+  await expect
+    .poll(() => page.evaluate(() => (window as unknown as { printed: number }).printed))
+    .toBe(1);
+
+  await page.emulateMedia({ media: 'print' });
+  const head = page.locator('.sbx-print-head');
+  await expect(head).toBeVisible();
+  await expect(head).toContainText('Zap — a wallet on an FBO account');
+  await expect(head).toContainText('Journal · S1 Alice tops up $50 · Zap');
+  await expect(page.locator('.app-header')).toBeHidden();
+  await expect(page.getByRole('tablist', { name: 'Scenarios' })).toBeHidden();
+  await expect(page.getByRole('button', { name: 'Add entry' })).toBeHidden();
+  await expect(page.locator('.jx-sheet')).toBeVisible();
+  await page.emulateMedia({ media: 'screen' });
+  await expect(head).toBeHidden();
+  w.assertClean();
+});

@@ -36,9 +36,11 @@ import { UnitContext, fromFile, unitOf, withUnit } from './money';
 import { SandboxLink, SandboxNavProvider, type SandboxNav, type SandboxView } from './nav';
 import { AccountsEditor, AccountUsage, EntitySummaryLine, OpeningEditor } from './EntityPanels';
 import { SafeMarkdown } from './safeMarkdown';
-import { ViewSwitch } from './ViewSwitch';
+import { VIEW_NAME, ViewSwitch } from './ViewSwitch';
+import { printSandbox, usePrintPrep } from './print';
 import './sandbox.css';
 import './grid/sheet.css';
+import './print.css';
 
 /** A ready-made set of entities and scenarios ("Example scenarios"). Loading one replaces everything. */
 export interface SandboxExample {
@@ -126,6 +128,7 @@ export function Sandbox({
   /** Journal: this scenario only, or every scenario one after another (for the selected entity). */
   const [allScenarios, setAllScenarios] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
+  usePrintPrep();
 
   const si = clamp(scenario, state.scenarios.length);
   const ei = clamp(entity, state.entities.length);
@@ -244,7 +247,7 @@ export function Sandbox({
     <SandboxNavProvider value={{ linkTo, onNavigate }}>
       <ShowCodes.Provider value={showCodes}>
         <UnitContext.Provider value={unitOf(state)}>
-          <article className="sbx sh">
+          <article className={`sbx sh is-view-${view}`}>
             <div className="sbx-viewbar">
               <ViewSwitch current={view} entity={ei} />
               {/* One switch for every view: entity codes and GL account numbers (optional, for organising). */}
@@ -266,6 +269,20 @@ export function Sandbox({
                 Codes &amp; GL numbers
               </label>
             </div>
+            <PrintHead
+              title={state.title}
+              view={view}
+              scenario={
+                view === 'journal' && allScenarios && state.scenarios.length > 1
+                  ? null
+                  : {
+                      number: scenarioNumber(si),
+                      title: sc.title || `Scenario ${si + 1}`,
+                      text: sc.text,
+                    }
+              }
+              entity={oneEntityView ? entityLabel(current, showCodes, `Entity ${ei + 1}`) : null}
+            />
             {/* One line: the title, the host's tools (Copy link), and a menu for the occasional actions. */}
             <div className="sbx-head">
               <label htmlFor={`${uid}-title`} className="sr-only">
@@ -330,6 +347,16 @@ export function Sandbox({
                       }}
                     >
                       Export
+                    </button>
+                    <button
+                      type="button"
+                      title="Print this view, or save it as a PDF from the print dialog"
+                      onClick={() => {
+                        close();
+                        printSandbox();
+                      }}
+                    >
+                      Print…
                     </button>
                     <button
                       type="button"
@@ -705,6 +732,40 @@ export function Sandbox({
         </UnitContext.Provider>
       </ShowCodes.Provider>
     </SandboxNavProvider>
+  );
+}
+
+/** Printed only, above the books: what this is, which view, whose books, and when (see print.css). */
+function PrintHead({
+  title,
+  view,
+  scenario,
+  entity,
+}: {
+  title?: string;
+  view: SandboxView;
+  /** null: every scenario (the Journal's "All scenarios", each under its own heading). */
+  scenario: { number: string; title: string; text: string } | null;
+  /** null: every entity (T-accounts). */
+  entity: string | null;
+}) {
+  const printed = new Date().toLocaleDateString('en-US', { dateStyle: 'medium' });
+  const meta = [
+    VIEW_NAME[view],
+    scenario ? `${scenario.number} ${scenario.title}` : 'All scenarios',
+    entity ?? 'All entities',
+    `Printed ${printed}`,
+  ];
+  return (
+    <header className="sbx-print-head" aria-hidden="true">
+      <h1>{title?.trim() || 'Untitled sandbox'}</h1>
+      <p className="sbx-print-meta">{meta.join(' · ')}</p>
+      {scenario?.text.trim() && (
+        <div className="sbx-print-story">
+          <SafeMarkdown text={scenario.text} />
+        </div>
+      )}
+    </header>
   );
 }
 

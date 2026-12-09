@@ -1,0 +1,205 @@
+/* ---------- Printing the Sandbox (see print.ts) ----------
+   Prints what the view shows — the Journal or the Grid for the selected entity, or every entity's T-accounts —
+   under a heading (title · view · scenario · entity · date). The app around it and every editing control go;
+   inputs read as plain text; open panels (Chart of accounts, Accounts, Opening balances) print, closed ones don't. */
+
+.sbx-print-head {
+  display: none;
+}
+
+/* The Grid prints landscape. */
+@page sbx-landscape {
+  size: landscape;
+  margin: 0.4in;
+}
+@page {
+  margin: 0.5in;
+}
+
+@media print {
+  /* ---- the app around the Sandbox ---- */
+  /* Paper type: 13px rems (about 10pt) — the screen's 16px is large on a page. */
+  html:has(.sbx) {
+    font-size: 13px;
+  }
+  body:has(.sbx) {
+    background: #fff;
+  }
+  body:has(.sbx) .app-header,
+  body:has(.sbx) .sidebar,
+  body:has(.sbx) .skip-link,
+  body:has(.sbx) .progress-bar {
+    display: none !important;
+  }
+  body:has(.sbx) .layout,
+  body:has(.sbx) main {
+    display: block;
+    min-height: 0;
+    margin: 0;
+    padding: 0;
+    max-width: none;
+  }
+  .sbx {
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+  .sbx.is-view-grid {
+    page: sbx-landscape;
+  }
+
+  /* ---- the heading, in place of the tabs and toolbars ---- */
+  .sbx-print-head {
+    display: block;
+    margin: 0 0 0.75rem;
+    padding-bottom: 0.4rem;
+    border-bottom: 1.5px solid var(--fg);
+  }
+  .sbx-print-head h1 {
+    margin: 0;
+    font-size: 16pt;
+  }
+  .sbx-print-meta {
+    margin: 0.15rem 0 0;
+    color: var(--muted);
+    font-size: 9pt;
+  }
+  .sbx-print-story {
+    margin-top: 0.35rem;
+    font-size: 9.5pt;
+  }
+  .sbx-print-story > :first-child {
+    margin-top: 0;
+  }
+  .sbx-print-story > :last-child {
+    margin-bottom: 0;
+  }
+
+  /* ---- controls: gone ---- */
+  .sbx .sbx-viewbar,
+  .sbx .sbx-head,
+  .sbx .sbx-status,
+  .sbx .sbx-notice,
+  .sbx .sbx-confirm,
+  .sbx .sbx-agent-hint,
+  .sbx .sbx-scenarios,
+  .sbx .sbx-partybar .sh-tabbar,
+  .sbx .sbx-party-tools,
+  .sbx .sh-narrow-note,
+  .sbx .sbx-menu,
+  .sbx details:not([open]),
+  .sbx details > summary::marker,
+  .sbx .vs-order,
+  .sbx .lv-entity-head .sbx-check,
+  .sbx .lv-edit,
+  .sbx .jx-add-entry,
+  .sbx .jx-add,
+  .sbx .jx-new,
+  .sbx .sh-below,
+  .sbx .sh-add-col,
+  .sbx .sh-w-add,
+  .sbx .sh-col-tools,
+  .sbx .sh-row-tools,
+  .sbx .sh-resizer,
+  .sbx button.btn,
+  .sbx form button {
+    display: none !important;
+  }
+  .sbx details > summary {
+    list-style: none;
+    font-weight: 600;
+  }
+
+  /* ---- inputs read as text ---- */
+  .sbx input,
+  .sbx select,
+  .sbx textarea {
+    appearance: none;
+    border-color: transparent !important;
+    background: transparent !important;
+    box-shadow: none !important;
+    color: inherit;
+    resize: none;
+  }
+  /* As wide as what's in them, so names aren't cut off. */
+  .sbx .jx-sheet select,
+  .sbx .jx-sheet input {
+    field-sizing: content;
+    max-width: 100%;
+  }
+  /* The Journal's tools column keeps its place (the table's widths depend on it), empty. */
+  .sbx .jx-tools,
+  .sbx .jx-tools-cell > * {
+    visibility: hidden;
+  }
+  /* Paper has room: one-line story summaries wrap instead of trailing off. */
+  .sbx .sbx-allsc-story {
+    white-space: normal;
+    overflow: visible;
+    text-overflow: clip;
+  }
+  .sbx ::placeholder,
+  .sbx .sbx-tags-empty {
+    color: transparent;
+  }
+  .sbx input[type='checkbox'] {
+    appearance: auto;
+  }
+  /* The Grid's account-type picker keeps its tint (Asset green, Liability red…), minus the arrow. */
+  .sbx .sh-type {
+    background-image: none;
+  }
+
+  /* ---- keep things whole across pages ---- */
+  .sbx .jx-entry,
+  .sbx .tacct,
+  .sbx .lv-titem,
+  .sbx .tab-bs,
+  .sbx .lv-entity-head {
+    break-inside: avoid;
+  }
+  /* T-accounts: entities one after another under a rule, not in cards that split across pages. */
+  .sbx .lv-entity {
+    border: 0;
+    border-radius: 0;
+    padding: 0;
+    margin-bottom: 1.25rem;
+  }
+  .sbx .lv-entity + .lv-entity {
+    border-top: 1.5px solid var(--fg);
+    padding-top: 0.5rem;
+  }
+  /* Each scenario (the Journal's All scenarios) on one page when it fits — its heading stays with its entries. */
+  .sbx .sbx-allsc {
+    break-inside: avoid;
+  }
+  /* An entity's name, checks and entry key stay with its first T's. */
+  .sbx .lv-entity-head,
+  .sbx .lv-entity > .sbx-summary,
+  .sbx .lv-entries {
+    break-after: avoid;
+  }
+  .sbx thead {
+    display: table-header-group;
+  }
+
+  /* ---- the Grid: no scrolling frame, frozen columns or sticky header; scaled to the page's width ---- */
+  .sbx .sh-scroll {
+    overflow: visible;
+    max-height: none;
+    min-height: 0;
+    border: 0;
+  }
+  .sbx .sh-grid {
+    zoom: var(--sh-print-zoom, 1);
+  }
+  .sbx .sh-grid thead,
+  .sbx .sh-left {
+    position: static;
+  }
+  .sbx .sh-scroll.is-print-clipped::before {
+    content: 'This entity has too many accounts for the Grid to fit one page across — print the Journal or T-accounts for all of it.';
+    display: block;
+    margin-bottom: 0.4rem;
+    font-weight: 600;
+  }
+}
