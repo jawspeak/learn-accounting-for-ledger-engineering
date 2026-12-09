@@ -47,6 +47,12 @@ export function HomePage() {
             <strong>Experiment in the sandbox.</strong> Any booking problem can be opened there to
             try variations.
           </li>
+          <li>
+            <strong>Or have your agent build a model.</strong> The sandbox imports a JSON file, and
+            its format is documented for coding agents: point yours to{' '}
+            <a href="llms.txt">llms.txt</a> (the <a href="sandbox-format.md">format guide</a>, a
+            JSON Schema and an example), then open the file it writes with ⋯ → Import.
+          </li>
         </ul>
       </section>
 

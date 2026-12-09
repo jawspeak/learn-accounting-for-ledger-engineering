@@ -28,6 +28,36 @@ export function agentPrompt(href?: string): string {
   ].join('\n');
 }
 
+async function copyPrompt(onCopied: (ok: boolean) => void) {
+  try {
+    await navigator.clipboard.writeText(agentPrompt());
+    onCopied(true);
+  } catch {
+    onCopied(false);
+  }
+}
+
+/** In a new, empty Sandbox: the same pointer, without opening the menu. */
+export function AgentHint({ onCopied }: { onCopied(ok: boolean): void }) {
+  return (
+    <p className="note sbx-agent-hint" role="group" aria-label="Start with an agent">
+      Starting fresh? Load an example from the ⋯ menu, add accounts and entries — or have an agent
+      build a model: point it to the{' '}
+      <a href="sandbox-format.md" target="_blank" rel="noreferrer">
+        format guide
+      </a>{' '}
+      (
+      <a href="llms.txt" target="_blank" rel="noreferrer">
+        llms.txt
+      </a>
+      ), then Import the file it writes.{' '}
+      <button type="button" className="btn" onClick={() => void copyPrompt(onCopied)}>
+        Copy agent prompt
+      </button>
+    </p>
+  );
+}
+
 export function AgentHelp({ onCopied }: { onCopied(ok: boolean): void }) {
   return (
     <div className="sbx-menu-agents" role="group" aria-label="Build a file with an agent">
@@ -46,14 +76,7 @@ export function AgentHelp({ onCopied }: { onCopied(ok: boolean): void }) {
         type="button"
         className="btn"
         title="Copy a prompt that tells an agent where the format is documented"
-        onClick={async () => {
-          try {
-            await navigator.clipboard.writeText(agentPrompt());
-            onCopied(true);
-          } catch {
-            onCopied(false);
-          }
-        }}
+        onClick={() => void copyPrompt(onCopied)}
       >
         Copy agent prompt
       </button>

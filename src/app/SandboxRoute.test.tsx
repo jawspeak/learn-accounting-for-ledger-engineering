@@ -787,3 +787,17 @@ describe('journal model', () => {
     expect(summarize(e).rowsBalanced).toBe(true);
   });
 });
+
+describe('pointing agents to the format', () => {
+  it('a new, empty Sandbox says how to start — agents included; one with books doesn’t', () => {
+    mount('journal', emptyState());
+    const hint = screen.getByRole('group', { name: 'Start with an agent' });
+    expect(within(hint).getByRole('link', { name: 'format guide' }).getAttribute('href')).toBe(
+      'sandbox-format.md',
+    );
+    within(hint).getByRole('button', { name: 'Copy agent prompt' });
+    cleanup();
+    mount('journal', bank());
+    expect(screen.queryByRole('group', { name: 'Start with an agent' })).toBeNull();
+  });
+});

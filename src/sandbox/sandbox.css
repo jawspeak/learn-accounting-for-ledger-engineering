@@ -622,3 +622,9 @@
 .sbx-menu-agents .btn {
   align-self: flex-start;
 }
+.sbx-agent-hint {
+  margin: var(--space-1) 0;
+}
+.sbx-agent-hint .btn {
+  margin-left: 0.25rem;
+}

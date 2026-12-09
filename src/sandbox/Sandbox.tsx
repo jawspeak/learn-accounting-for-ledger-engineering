@@ -30,7 +30,7 @@ import {
 } from './model';
 import { entityLabel, ShowCodes } from './codes';
 import { checkSandbox, exportFileName, parseSandboxFile } from './fileFormat';
-import { AgentHelp } from './AgentHelp';
+import { AgentHelp, AgentHint } from './AgentHelp';
 import { Menu } from './Menu';
 import { SandboxLink, SandboxNavProvider, type SandboxNav, type SandboxView } from './nav';
 import { AccountsEditor, AccountUsage, EntitySummaryLine, OpeningEditor } from './EntityPanels';
@@ -190,6 +190,13 @@ export function Sandbox({
     setStatus(`Removed ${sc.title || 'the scenario'}.`);
   };
 
+  const copied = (ok: boolean) =>
+    setStatus(
+      ok
+        ? 'Copied a prompt for your agent — paste it, describe what to model, then Import the file it writes.'
+        : 'Couldn’t copy — the format guide is at sandbox-format.md.',
+    );
+
   // ---- files ----
   const exportFile = () => {
     const json = JSON.stringify(persistable(state), null, 2);
@@ -330,11 +337,7 @@ export function Sandbox({
                   <AgentHelp
                     onCopied={(ok) => {
                       close();
-                      setStatus(
-                        ok
-                          ? 'Copied a prompt for your agent — paste it, describe what to model, then Import the file it writes.'
-                          : 'Couldn’t copy — the format guide is at sandbox-format.md.',
-                      );
+                      copied(ok);
                     }}
                   />
                 </>
@@ -359,6 +362,9 @@ export function Sandbox({
           </p>
 
           {notice}
+          {/* A new, empty Sandbox: how to start, agents included. */}
+          {state.entities.every((e) => !e.accounts.length) &&
+            state.scenarios.every((sc) => !sc.events.length) && <AgentHint onCopied={copied} />}
           {pending && (
             <p className="sbx-confirm sbx-pending" role="group" aria-label="Confirm replace">
               {pending.question}
