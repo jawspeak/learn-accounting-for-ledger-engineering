@@ -316,6 +316,19 @@ th.sh-left[colspan='3'] {
 .sh-resizer:focus-visible::after {
   background: var(--accent);
 }
+/* Hovering, focusing or dragging any grip lights the whole line, top to bottom: every row's grip, full height,
+   so the pieces join into one continuous line. */
+.sh-grid:has(.sh-resizer:hover) .sh-resizer::after,
+.sh-grid:has(.sh-resizer:focus-visible) .sh-resizer::after,
+.sh-grid.is-resizing .sh-resizer::after {
+  top: 0;
+  bottom: 0;
+  background: var(--accent);
+}
+.sh-grid.is-resizing {
+  cursor: col-resize;
+  user-select: none;
+}
 .sh-resizer:focus-visible {
   outline: none;
 }

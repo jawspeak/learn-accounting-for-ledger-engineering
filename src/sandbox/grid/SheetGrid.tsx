@@ -593,10 +593,14 @@ function ColumnResizer({
         ev.preventDefault();
         const el = ev.currentTarget;
         el.setPointerCapture(ev.pointerId);
+        // While dragging, the whole line stays lit (and the cursor stays col-resize), even off the grip.
+        const table = el.closest('table');
+        table?.classList.add('is-resizing');
         const startX = ev.clientX;
         const startW = current(el);
         const move = (m: PointerEvent) => onWidth(clampW(startW + m.clientX - startX));
         const up = () => {
+          table?.classList.remove('is-resizing');
           el.removeEventListener('pointermove', move);
           el.removeEventListener('pointerup', up);
           el.removeEventListener('pointercancel', up);
