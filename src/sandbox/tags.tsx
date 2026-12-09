@@ -26,12 +26,17 @@ export function TagsInput({
   label,
   className,
   placeholder = 'tags, comma-separated',
+  autoFocus,
+  onDone,
 }: {
   tags?: string[];
   onTags(tags: string[]): void;
   label: string;
   className?: string;
   placeholder?: string;
+  autoFocus?: boolean;
+  /** Editing finished (blur, Enter or Escape). */
+  onDone?(): void;
 }) {
   // Keep the text being typed (a trailing ", " included) until the field loses focus.
   const [draft, setDraft] = useState<string | null>(null);
@@ -42,12 +47,63 @@ export function TagsInput({
       aria-label={label}
       placeholder={placeholder}
       value={draft ?? text}
+      autoFocus={autoFocus}
       onFocus={() => setDraft(text)}
-      onBlur={() => setDraft(null)}
+      onBlur={() => {
+        setDraft(null);
+        onDone?.();
+      }}
+      onKeyDown={(e) => {
+        if (onDone && (e.key === 'Enter' || e.key === 'Escape')) {
+          e.preventDefault();
+          e.currentTarget.blur();
+        }
+      }}
       onChange={(e) => {
         setDraft(e.target.value);
         onTags(e.target.value.split(','));
       }}
     />
+  );
+}
+
+/**
+ * Tags shown as chips, edited in place: click (or Enter) to type them as comma-separated text; leaving the field
+ * shows the chips again. One place for an account's tags (the Grid's Tags row).
+ */
+export function TagsField({
+  tags,
+  onTags,
+  label,
+  className,
+}: {
+  tags?: string[];
+  onTags(tags: string[]): void;
+  label: string;
+  className?: string;
+}) {
+  const [editing, setEditing] = useState(false);
+  if (editing)
+    return (
+      <TagsInput
+        className={className}
+        label={label}
+        placeholder="tags, comma-separated"
+        tags={tags}
+        onTags={onTags}
+        autoFocus
+        onDone={() => setEditing(false)}
+      />
+    );
+  return (
+    <button
+      type="button"
+      className="sbx-tags-field"
+      aria-label={`${label}: ${tags?.length ? tags.join(', ') : 'none'} — edit`}
+      title="Click to edit the tags (comma-separated)"
+      onClick={() => setEditing(true)}
+    >
+      {tags?.length ? <TagChips tags={tags} /> : <span className="sbx-tags-empty">tags</span>}
+    </button>
   );
 }

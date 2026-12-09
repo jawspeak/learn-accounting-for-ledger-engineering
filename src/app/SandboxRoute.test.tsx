@@ -469,8 +469,28 @@ describe('account tags', () => {
     expect(chips(t)).toEqual(expected);
     cleanup();
     mount('grid', tagged());
+    // In the Grid, once: the Tags row (not repeated under the name).
     const head = screen.getByLabelText('Account name: Checking Account').closest('th')!;
-    expect(chips(head)).toEqual(expected);
+    expect(chips(head)).toEqual([]);
+    const field = screen.getByRole('button', { name: /^Checking Account tags: GL Acct/ });
+    expect(chips(field)).toEqual(expected);
+  });
+
+  it('in the Grid, click the chips to edit them in place', () => {
+    mount('grid', tagged());
+    fireEvent.click(screen.getByRole('button', { name: /^Checking Account tags:/ }));
+    const input = screen.getByLabelText<HTMLInputElement>('Checking Account tags');
+    expect(input.value).toBe('GL Acct, Interest-bearing deposit');
+    fireEvent.change(input, { target: { value: 'GL Acct, review' } });
+    fireEvent.blur(input);
+    flush();
+    expect(urlState()!.entities[0]!.accounts.find((a) => a.id === 'checking')!.tags).toEqual([
+      'GL Acct',
+      'review',
+    ]);
+    expect(
+      chips(screen.getByRole('button', { name: /^Checking Account tags:/ })).map((c) => c[0]),
+    ).toEqual(['GL Acct', 'review']);
   });
 
   it('are edited as comma-separated text, and saved tidy (trimmed, no blanks or repeats)', () => {

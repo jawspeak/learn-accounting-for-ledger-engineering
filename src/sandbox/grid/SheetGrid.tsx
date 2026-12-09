@@ -17,7 +17,7 @@ import {
 } from '../model';
 import { useShowCodes } from '../codes';
 import { abs, DEFAULT_SCALE, ScaleChip, ScaleInput, scaleOf, sum, useMoney } from '../money';
-import { TagChips, TagsInput } from '../tags';
+import { TagsField } from '../tags';
 import { ContraParentSelect, TypeOptions, useRemoveAccount } from '../EntityPanels';
 import { equalsAt, setAmount, setLabel, sheetBalance, toneOf } from './model';
 
@@ -188,7 +188,6 @@ export function SheetGrid({
                     onCommit={(name) => onChange(updateAccount(e, a.id, { name }))}
                   />
                 </div>
-                <TagChips tags={a.tags} />
                 <ScaleChip scale={a.scale} />
                 <div className="sh-col-tools">
                   {manual && (
@@ -278,12 +277,11 @@ export function SheetGrid({
               onChange={(ev) => onChange(updateAccount(e, a.id, { subtitle: ev.target.value }))}
             />
           ))}
-          {/* Tags: short labels for discussion, edited here; their chips show under the account's name. */}
+          {/* Tags: short labels for discussion, shown as chips; click to edit them (comma-separated). */}
           {headRow('Tags', (a) => (
-            <TagsInput
+            <TagsField
               className="sh-subtitle"
               label={`${a.name} tags`}
-              placeholder="tags"
               tags={a.tags}
               onTags={(tags) => onChange(updateAccount(e, a.id, { tags }))}
             />

@@ -654,3 +654,33 @@
 .sbx-scale-input input {
   width: 3.5em;
 }
+/* Tags shown as chips, click to edit (the Grid's Tags row). */
+.sbx-tags-field {
+  width: 100%;
+  min-height: 1.6rem;
+  padding: 0.1rem 0.25rem;
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: 1px solid transparent;
+  border-radius: 3px;
+  cursor: text;
+}
+.sbx-tags-field:hover,
+.sbx-tags-field:focus-visible {
+  border-color: var(--border);
+}
+.sbx-tags-field .sbx-tags {
+  margin: 0;
+  justify-content: center;
+}
+.sbx-tags-empty {
+  color: var(--muted);
+  font-style: italic;
+  opacity: 0.8;
+}
+.sbx-tags-field {
+  /* Buttons are inline-flex here: centre the chips like the other header rows. */
+  justify-content: center;
+  align-items: center;
+}
