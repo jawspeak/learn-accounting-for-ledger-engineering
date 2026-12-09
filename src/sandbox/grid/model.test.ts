@@ -80,9 +80,13 @@ describe('balances', () => {
 });
 
 describe('accounts', () => {
-  it('adds with a unique slug id; contra types get a parent', () => {
-    const { entity, id } = addAccount(base(), 'Cash', 'asset');
+  it('adds with a unique slug id; contra types get a parent; a taken name adds nothing', () => {
+    // "Cash!" is a different name but the same slug as Cash: the id gets a suffix.
+    const { entity, id } = addAccount(base(), 'Cash!', 'asset');
     expect(id).toBe('cash-2');
+    // Names are unique (ignoring case): the existing account comes back, nothing is added.
+    const again = addAccount(base(), ' cash ', 'asset');
+    expect(again).toEqual({ entity: base(), id: 'cash' });
     const contra = addAccount(entity, 'Allowance', 'contra-asset');
     expect(contra.entity.accounts.at(-1)!.contraOf).toBe('cash');
   });

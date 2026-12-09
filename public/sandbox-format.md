@@ -40,7 +40,7 @@ Export / Import), so a person or an agent can write one by hand and open it in t
 ```jsonc
 {
   "id": "checking", // unique within the entity; referenced by postings and opening balances
-  "name": "Cash: Checking",
+  "name": "Cash: Checking", // unique within the entity (ignoring case)
   "type": "asset", // see the table below
   "scale": 2, // required: decimal places for this account's amounts (0–18; 2 = cents), fixed once created
   "number": "1010", // optional: a GL account number, any format
@@ -146,6 +146,7 @@ every account has a `scale` (0–18), every amount is a string of digits (lines:
 It **imports with warnings** when (fix these — they're almost always mistakes):
 
 - an id is used twice (entities, scenarios, an entity's accounts, a scenario's events);
+- two of an entity's accounts have the same name (ignoring case) — names are unique within an entity;
 - a line or opening balance names an account the entity doesn't have, or an entity that doesn't exist;
 - an entity's entry for an event doesn't balance;
 - an entity is in both `lines` and `none` for the same event;

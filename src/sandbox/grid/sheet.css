@@ -286,7 +286,8 @@ th.sh-left[colspan='3'] {
   text-align: left !important;
   padding: 0.3rem 0.6rem !important;
 }
-/* The Description column's draggable right edge. */
+/* The grip on the frozen block's right edge (the thick line before the accounts), in every row: drag to resize
+   the left block (its Description column). */
 .sh-resizer {
   position: absolute;
   top: 0;
@@ -306,6 +307,10 @@ th.sh-left[colspan='3'] {
   width: 2px;
   border-radius: 1px;
   background: var(--border);
+}
+/* Only the header's grip shows its bar at rest; the others light up when hovered. */
+.sh-resizer[aria-hidden='true']::after {
+  background: transparent;
 }
 .sh-resizer:hover::after,
 .sh-resizer:focus-visible::after {

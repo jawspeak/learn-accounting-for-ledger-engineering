@@ -62,6 +62,11 @@ export function checkSandbox(s: SandboxFile): string[] {
   for (const e of s.entities) {
     for (const id of dup(e.accounts.map((a) => a.id)))
       out.push(`${e.name}: account id "${id}" is used twice.`);
+    // Names are unique in an entity too (ignoring case and surrounding spaces).
+    const names = e.accounts.map((a) => a.name.trim().toLowerCase());
+    for (const [i, a] of e.accounts.entries())
+      if (names.indexOf(names[i]!) !== i)
+        out.push(`${e.name}: two accounts are named "${a.name}".`);
     for (const a of e.accounts)
       if (a.contraOf && !accounts.get(e.id)!.has(a.contraOf))
         out.push(

@@ -14,11 +14,12 @@ import {
   removeRow,
   setOpening,
   updateAccount,
+  nameTaken,
 } from '../model';
 import { useShowCodes } from '../codes';
 import { abs, DEFAULT_SCALE, ScaleChip, ScaleInput, scaleOf, sum, useMoney } from '../money';
 import { TagsField } from '../tags';
-import { ContraParentSelect, TypeOptions, useRemoveAccount } from '../EntityPanels';
+import { ContraParentSelect, NameTaken, TypeOptions, useRemoveAccount } from '../EntityPanels';
 import { equalsAt, setAmount, setLabel, sheetBalance, toneOf } from './model';
 
 const SIDES: Side[] = ['dr', 'cr'];
@@ -93,9 +94,10 @@ export function SheetGrid({
     if (focusCell(nr, nc)) ev.preventDefault();
   };
 
+  const newClash = nameTaken(e.accounts, newName);
   const add = () => {
     const name = newName.trim();
-    if (!name) return;
+    if (!name || newClash) return;
     const { entity, id } = addAccount(e, name, newType, undefined, newNumber, newScale);
     onChange(entity);
     setNewName('');
@@ -138,6 +140,7 @@ export function SheetGrid({
     <tr className={className}>
       <th scope="row" colSpan={LEFT_COLS} className="sh-left sh-head-label">
         {label}
+        <ColumnResizer width={descWidth} onWidth={setDescWidth} />
       </th>
       {accounts.map((a, i) => (
         <th key={a.id} colSpan={2} className={`${colCls(i)} sh-head`} data-col={a.id}>
@@ -173,6 +176,7 @@ export function SheetGrid({
           <tr className="sh-names">
             <th scope="col" colSpan={LEFT_COLS} className="sh-left sh-corner">
               <span className="sh-corner-title">Accounts</span>
+              <ColumnResizer width={descWidth} onWidth={setDescWidth} primary />
             </th>
             {accounts.map((a, i) => (
               <th
@@ -185,6 +189,7 @@ export function SheetGrid({
                 <div className="sh-name-row">
                   <NameInput
                     name={a.name}
+                    taken={(n) => nameTaken(e.accounts, n, a.id)}
                     onCommit={(name) => onChange(updateAccount(e, a.id, { name }))}
                   />
                 </div>
@@ -233,6 +238,8 @@ export function SheetGrid({
                 <input
                   aria-label="New account name"
                   placeholder="Name"
+                  aria-invalid={newClash ? true : undefined}
+                  className={newClash ? 'is-invalid' : undefined}
                   value={newName}
                   onChange={(ev) => setNewName(ev.target.value)}
                 />
@@ -252,9 +259,10 @@ export function SheetGrid({
                   <TypeOptions accounts={accounts} />
                 </select>
                 <ScaleInput value={newScale} onChange={setNewScale} />
-                <button type="submit" className="btn" disabled={!newName.trim()}>
+                <button type="submit" className="btn" disabled={!newName.trim() || !!newClash}>
                   ＋ Add
                 </button>
+                {newClash && <NameTaken name={newClash.name} />}
               </form>
             </th>
           </tr>
@@ -314,10 +322,10 @@ export function SheetGrid({
             </th>
             <th scope="col" className="sh-left sh-l2">
               Description
-              <ColumnResizer width={descWidth} onWidth={setDescWidth} />
             </th>
             <th scope="col" className="sh-left sh-l4">
               Dr = Cr?
+              <ColumnResizer width={descWidth} onWidth={setDescWidth} />
             </th>
             {accounts.map((a, i) =>
               SIDES.map((s) => {
@@ -347,6 +355,7 @@ export function SheetGrid({
             <tr className="sh-opening">
               <th scope="row" colSpan={LEFT_COLS} className="sh-left sh-head-label">
                 Opening balance
+                <ColumnResizer width={descWidth} onWidth={setDescWidth} />
               </th>
               {accounts.map((a, i) => {
                 const amt = e.opening?.lines.find((l) => l.accountId === a.id)?.amount ?? 0n;
@@ -418,6 +427,7 @@ export function SheetGrid({
                   )}
                 </td>
                 <td className="sh-left sh-l4 sh-check">
+                  <ColumnResizer width={descWidth} onWidth={setDescWidth} />
                   {(row as EventRow).none && (
                     <span className="note" title="This event has no entry in these books">
                       no entry
@@ -479,6 +489,7 @@ export function SheetGrid({
           <tr className="sh-balance">
             <th scope="row" colSpan={LEFT_COLS} className="sh-left sh-head-label">
               Balance
+              <ColumnResizer width={descWidth} onWidth={setDescWidth} />
             </th>
             {balanceCells(balance, 'balance')}
             <td className="sh-add-col" />
@@ -545,26 +556,39 @@ function useStoredWidth(): [number | null, (w: number | null) => void] {
   return [w, set];
 }
 
-/** The draggable right edge of the Description header. Double-click resets to the default width. */
+/**
+ * A grip on the thick line between the frozen left columns and the accounts: drag it (in any row) to widen or
+ * narrow the left block — its Description column takes the change. Double-click resets. Only the header's grip
+ * (`primary`) is a focusable separator (arrow keys); the rest are extra mouse targets along the same line.
+ */
 function ColumnResizer({
   width,
   onWidth,
+  primary,
 }: {
   width: number | null;
   onWidth(w: number | null): void;
+  primary?: boolean;
 }) {
-  const current = (el: HTMLElement) => width ?? el.parentElement!.getBoundingClientRect().width;
+  const current = (el: HTMLElement) =>
+    width ??
+    el.closest('table')!.querySelector<HTMLElement>('thead .sh-l2')!.getBoundingClientRect().width;
+  const a11y = primary
+    ? {
+        role: 'separator',
+        'aria-orientation': 'vertical' as const,
+        'aria-label': 'Resize the Description column',
+        'aria-valuemin': MIN_W,
+        'aria-valuemax': MAX_W,
+        'aria-valuenow': width ?? undefined,
+        tabIndex: 0,
+      }
+    : { 'aria-hidden': true, tabIndex: -1 };
   return (
     <span
-      role="separator"
-      aria-orientation="vertical"
-      aria-label="Resize the Description column"
-      aria-valuemin={MIN_W}
-      aria-valuemax={MAX_W}
-      aria-valuenow={width ?? undefined}
-      tabIndex={0}
+      {...a11y}
       className="sh-resizer"
-      title="Drag to widen the Description column (double-click resets)"
+      title="Drag to widen or narrow the left columns (double-click resets)"
       onPointerDown={(ev) => {
         ev.preventDefault();
         const el = ev.currentTarget;
@@ -594,32 +618,46 @@ function ColumnResizer({
   );
 }
 
-/** Account name: free editing (it may be blank while retyping); only non-blank names are saved. */
-function NameInput({ name, onCommit }: { name: string; onCommit(name: string): void }) {
+/** Account name: free editing (it may be blank while retyping); only non-blank names no other account has are
+ *  saved — a taken one is flagged until it's changed (leaving the field restores the saved name). */
+function NameInput({
+  name,
+  onCommit,
+  taken,
+}: {
+  name: string;
+  onCommit(name: string): void;
+  taken(name: string): Account | undefined;
+}) {
   const [draft, setDraft] = useState<string | null>(null);
+  const clash = draft !== null ? taken(draft) : undefined;
   return (
-    // Two lines, wrapping, so a long name fits a narrow column instead of being cut off. Enter finishes
-    // (a name has no line breaks).
-    <textarea
-      className="sh-name"
-      aria-label={`Account name: ${name}`}
-      rows={2}
-      spellCheck={false}
-      value={draft ?? name}
-      onFocus={() => setDraft(name)}
-      onBlur={() => setDraft(null)}
-      onKeyDown={(ev) => {
-        if (ev.key === 'Enter') {
-          ev.preventDefault();
-          ev.currentTarget.blur();
-        }
-      }}
-      onChange={(ev) => {
-        const v = ev.target.value.replace(/\s*\n\s*/g, ' ');
-        setDraft(v);
-        if (v.trim()) onCommit(v);
-      }}
-    />
+    <>
+      {/* Two lines, wrapping, so a long name fits a narrow column instead of being cut off. Enter finishes
+          (a name has no line breaks). */}
+      <textarea
+        className={`sh-name${clash ? ' is-invalid' : ''}`}
+        aria-label={`Account name: ${name}`}
+        aria-invalid={clash ? true : undefined}
+        rows={2}
+        spellCheck={false}
+        value={draft ?? name}
+        onFocus={() => setDraft(name)}
+        onBlur={() => setDraft(null)}
+        onKeyDown={(ev) => {
+          if (ev.key === 'Enter') {
+            ev.preventDefault();
+            ev.currentTarget.blur();
+          }
+        }}
+        onChange={(ev) => {
+          const v = ev.target.value.replace(/\s*\n\s*/g, ' ');
+          setDraft(v);
+          if (v.trim() && !taken(v)) onCommit(v);
+        }}
+      />
+      {clash && <NameTaken name={clash.name} />}
+    </>
   );
 }
 

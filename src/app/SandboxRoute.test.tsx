@@ -932,3 +932,42 @@ describe('account scale (decimal places)', () => {
     expect(fees.querySelector('.sbx-scale')!.textContent).toBe('4');
   });
 });
+
+describe('account names are unique within an entity', () => {
+  it('adding one that exists (any case) is blocked, with the reason', () => {
+    mount('journal', bank()); // You: Cash, Checking Account, …
+    fireEvent.click(screen.getByText(/^Accounts \(/));
+    const name = screen.getByPlaceholderText('New account name');
+    fireEvent.change(name, { target: { value: ' cash ' } });
+    expect(screen.getByText('Already an account: Cash')).toBeTruthy();
+    const add = screen.getByRole('button', { name: 'Add account' }) as HTMLButtonElement;
+    expect(add.disabled).toBe(true);
+    fireEvent.change(name, { target: { value: 'Cash Drawer' } });
+    expect(screen.queryByText(/Already an account/)).toBeNull();
+    expect(add.disabled).toBe(false);
+  });
+
+  it('renaming to a taken name is flagged and not saved; leaving the field restores the name', () => {
+    mount('journal', bank());
+    fireEvent.click(screen.getByText(/^Accounts \(/));
+    const field = screen.getByLabelText<HTMLInputElement>('Name of Checking Account');
+    fireEvent.focus(field);
+    fireEvent.change(field, { target: { value: 'CASH' } });
+    expect(field.getAttribute('aria-invalid')).toBe('true');
+    expect(screen.getByText('Already an account: Cash')).toBeTruthy();
+    fireEvent.blur(field);
+    flush();
+    expect(field.value).toBe('Checking Account');
+    expect(screen.queryByText(/Already an account/)).toBeNull();
+    expect(urlState()).toBeNull(); // nothing was saved, so the link wasn't rewritten
+  });
+
+  it('another entity may use the same name', () => {
+    mount('journal', bank(), 1); // the bank
+    fireEvent.click(screen.getByText(/^Accounts \(/));
+    fireEvent.change(screen.getByPlaceholderText('New account name'), {
+      target: { value: 'Cash' },
+    });
+    expect(screen.queryByText(/Already an account/)).toBeNull();
+  });
+});

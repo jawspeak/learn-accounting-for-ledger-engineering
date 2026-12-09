@@ -336,6 +336,18 @@ export function contraCandidates(accounts: Account[], t: AccountType, self?: Acc
 
 /** Add an account: a unique slug id; a contra type reduces `contraOf` if given and valid, else the first
  *  candidate. In manual order it goes at the end (auto order places it by type). */
+/** Account names are unique within an entity, ignoring case and surrounding spaces ("Cash" = " cash "). */
+const nameKey = (name: string) => name.trim().toLowerCase();
+export function nameTaken(
+  accounts: Account[],
+  name: string,
+  exceptId?: AccountId,
+): Account | undefined {
+  const k = nameKey(name);
+  return k ? accounts.find((a) => a.id !== exceptId && nameKey(a.name) === k) : undefined;
+}
+
+/** Add an account. A name that's already taken adds nothing: the existing account is returned instead. */
 export function addAccount(
   e: EntityBooks,
   name: string,
@@ -345,6 +357,8 @@ export function addAccount(
   /** Decimal places for its amounts (2 = cents); fixed once the account exists. */
   scale = DEFAULT_SCALE,
 ): { entity: EntityBooks; id: AccountId } {
+  const existing = nameTaken(e.accounts, name);
+  if (existing) return { entity: e, id: existing.id };
   const id = uniqueId(
     name,
     e.accounts.map((a) => a.id),
@@ -366,7 +380,8 @@ export function updateAccount(
   id: AccountId,
   patch: Partial<Omit<Account, 'id'>>,
 ): EntityBooks {
-  if (patch.name !== undefined && !patch.name.trim()) {
+  // A blank name, or one another account already has, isn't saved (names are unique in an entity).
+  if (patch.name !== undefined && (!patch.name.trim() || nameTaken(e.accounts, patch.name, id))) {
     patch = { ...patch };
     delete patch.name;
   }

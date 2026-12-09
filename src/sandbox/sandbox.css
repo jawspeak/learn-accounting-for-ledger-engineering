@@ -684,3 +684,17 @@
   justify-content: center;
   align-items: center;
 }
+
+/* A name another account already has (names are unique within an entity). */
+input.is-invalid,
+textarea.is-invalid {
+  border-color: var(--err) !important;
+  outline-color: var(--err);
+}
+.sbx-name-taken {
+  display: block;
+  margin-top: 0.15rem;
+  color: var(--err);
+  font-size: 0.85em;
+  white-space: nowrap;
+}

@@ -27,8 +27,16 @@ import {
   blankLine,
   eventNumber,
   type EventPart,
+  nameTaken,
 } from './model';
-import { SECTION_LABEL, sectionOf, TypeOptions, typeLabel, type BsSection } from './EntityPanels';
+import {
+  NameTaken,
+  SECTION_LABEL,
+  sectionOf,
+  TypeOptions,
+  typeLabel,
+  type BsSection,
+} from './EntityPanels';
 import { accountLabel, useShowCodes } from './codes';
 import { Menu } from './Menu';
 import { TagChips } from './tags';
@@ -552,6 +560,8 @@ function NewAccountForm({
   onCancel(): void;
 }) {
   const [name, setName] = useState('');
+  // Names are unique within an entity: pick the existing account from the list instead.
+  const clash = nameTaken(entity.accounts, name);
   const [type, setType] = useState<AccountType>('asset');
   const [number, setNumber] = useState('');
   const [scale, setScale] = useState(DEFAULT_SCALE);
@@ -562,13 +572,15 @@ function NewAccountForm({
       aria-label="New account"
       onSubmit={(ev) => {
         ev.preventDefault();
-        if (name.trim()) onCreate(name.trim(), type, number, scale);
+        if (name.trim() && !clash) onCreate(name.trim(), type, number, scale);
       }}
     >
       {/* Focus moves here on purpose: the learner just chose "New account…" from the list. */}
       <input
         aria-label="New account name"
         placeholder="Account name"
+        aria-invalid={clash ? true : undefined}
+        className={clash ? 'is-invalid' : undefined}
         autoFocus
         value={name}
         onChange={(ev) => setName(ev.target.value)}
@@ -592,12 +604,13 @@ function NewAccountForm({
           onChange={(ev) => setNumber(ev.target.value)}
         />
       )}
-      <button type="submit" className="btn" disabled={!name.trim()}>
+      <button type="submit" className="btn" disabled={!name.trim() || !!clash}>
         Add
       </button>
       <button type="button" className="btn" onClick={onCancel}>
         Cancel
       </button>
+      {clash && <NameTaken name={clash.name} />}
     </form>
   );
 }

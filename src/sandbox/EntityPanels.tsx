@@ -22,6 +22,7 @@ import {
   isManualOrder,
   linesUsing,
   moveAccountInOrder,
+  nameTaken,
   orderedAccounts,
   orderMode,
   removeAccount,
@@ -151,28 +152,47 @@ export function useRemoveAccount() {
   };
 }
 
-/** An account name field: free editing (it may be blank while retyping); only non-blank names are saved. */
+/** An account name field: free editing (it may be blank while retyping); only non-blank names no other account
+ *  has are saved — a taken one is flagged until it's changed (leaving the field restores the saved name). */
 function AccountNameInput({
   name,
   onCommit,
   label,
+  taken,
 }: {
   name: string;
   onCommit(name: string): void;
   label: string;
+  /** Another account with this name, if any. */
+  taken(name: string): Account | undefined;
 }) {
   const [draft, setDraft] = useState<string | null>(null);
+  const clash = draft !== null ? taken(draft) : undefined;
   return (
-    <input
-      aria-label={label}
-      value={draft ?? name}
-      onFocus={() => setDraft(name)}
-      onBlur={() => setDraft(null)}
-      onChange={(ev) => {
-        setDraft(ev.target.value);
-        if (ev.target.value.trim()) onCommit(ev.target.value);
-      }}
-    />
+    <>
+      <input
+        aria-label={label}
+        aria-invalid={clash ? true : undefined}
+        className={clash ? 'is-invalid' : undefined}
+        value={draft ?? name}
+        onFocus={() => setDraft(name)}
+        onBlur={() => setDraft(null)}
+        onChange={(ev) => {
+          setDraft(ev.target.value);
+          if (ev.target.value.trim() && !taken(ev.target.value)) onCommit(ev.target.value);
+        }}
+      />
+      {clash && <NameTaken name={clash.name} />}
+    </>
+  );
+}
+
+/** "Already an account: Cash" — names are unique within an entity. */
+export function NameTaken({ name }: { name: string }) {
+  return (
+    <span className="sbx-name-taken" role="status">
+      Already an account: {name}
+    </span>
   );
 }
 
@@ -205,9 +225,10 @@ export function AccountsEditor({
   const listed = orderedAccounts(entity);
   const removeAsking = useRemoveAccount();
 
+  const clash = nameTaken(entity.accounts, name);
   const add = () => {
     const n = name.trim();
-    if (!n) return;
+    if (!n || clash) return;
     onChange(addAccount(entity, n, type, contraOf, number, scale).entity);
     setName('');
     setNumber('');
@@ -268,6 +289,7 @@ export function AccountsEditor({
                     <AccountNameInput
                       label={`Name of ${a.name}`}
                       name={a.name}
+                      taken={(n) => nameTaken(entity.accounts, n, a.id)}
                       onCommit={(n) => onChange(updateAccount(entity, a.id, { name: n }))}
                     />
                   </td>
@@ -379,6 +401,8 @@ export function AccountsEditor({
         <input
           id={`${uid}-n`}
           placeholder="New account name"
+          aria-invalid={clash ? true : undefined}
+          className={clash ? 'is-invalid' : undefined}
           value={name}
           onChange={(e) => setName(e.target.value)}
         />
@@ -400,9 +424,10 @@ export function AccountsEditor({
           value={contraOf ?? contraCandidates(entity.accounts, type)[0]?.id}
           onChange={setContraOf}
         />
-        <button type="submit" className="btn" disabled={!name.trim()}>
+        <button type="submit" className="btn" disabled={!name.trim() || !!clash}>
           Add account
         </button>
+        {clash && <NameTaken name={clash.name} />}
       </form>
     </div>
   );
