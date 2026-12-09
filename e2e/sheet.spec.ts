@@ -154,3 +154,24 @@ test('an amount can start with its decimal point: ".05" types as 0.05', async ({
   await expect(debit).toHaveValue('$0.05');
   w.assertClean();
 });
+
+test('an abnormal balance says why on hover', async ({ page }) => {
+  const w = watchErrors(page);
+  await page.goto('/#/sandbox');
+  await loadExample(page, 'bank');
+  // S1 spends all $100 of Cash; crediting $5 more overdraws it.
+  await page.getByRole('button', { name: /Add entry/ }).click();
+  await page.getByLabel('Entry 2 line 1 account').selectOption({ label: 'Checking Account' });
+  await page.getByLabel('Entry 2 line 1 debit').fill('5');
+  await page.getByLabel('Entry 2 line 2 account').selectOption({ label: 'Cash' });
+  await page.getByLabel('Entry 2 line 2 credit').fill('5');
+  await page.waitForTimeout(400);
+  await views(page).getByRole('link', { name: 'Grid' }).click();
+  const flag = page.locator('.sh-balance .sh-abnormal');
+  await expect(flag).toHaveCount(1);
+  await expect(flag).toHaveAttribute(
+    'title',
+    /^Cash has a credit balance: assets normally have debit balances\. Check for a line on the wrong side/,
+  );
+  w.assertClean();
+});

@@ -29,7 +29,7 @@ import {
 } from '../money';
 import { TagsField } from '../tags';
 import { ContraParentSelect, NameTaken, TypeOptions, useRemoveAccount } from '../EntityPanels';
-import { equalsAt, setAmount, setLabel, sheetBalance, toneOf } from './model';
+import { abnormalNote, equalsAt, setAmount, setLabel, sheetBalance, toneOf } from './model';
 
 const SIDES: Side[] = ['dr', 'cr'];
 const SIDE_WORD: Record<Side, string> = { dr: 'debit', cr: 'credit' };
@@ -140,7 +140,15 @@ export function SheetGrid({
       return SIDES.map((s) => (
         <td key={`${key}-${a.id}-${s}`} className={`${colCls(i, s)} sh-num sh-bal`}>
           {s === shown ? money.fmt(abs(amt), scaleOf(a)) : money.fmt(0n)}
-          {s === shown && amt < 0n && <span className="sh-abnormal"> (abnormal)</span>}
+          {s === shown && amt < 0n && (
+            <>
+              {' '}
+              <span className="sh-abnormal" title={abnormalNote(a.name, a.type)}>
+                (abnormal)
+              </span>
+              <span className="sr-only">: {abnormalNote(a.name, a.type)}</span>
+            </>
+          )}
         </td>
       ));
     });

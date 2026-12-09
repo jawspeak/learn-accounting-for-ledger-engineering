@@ -10,6 +10,7 @@ import type {
   Side,
   TransactionRow,
 } from '@contracts';
+import { engine } from '@engine';
 import { setCell } from '../../components/builder/model';
 import { postedRows, typeResolver } from '../model';
 import { computeBalances } from '../money';
@@ -82,4 +83,45 @@ export function equalsAt(accounts: Account[]): number {
   const first = accounts.findIndex((a) => !left(a.type));
   if (first <= 0) return -1;
   return accounts.slice(first).every((a) => !left(a.type)) ? first : -1;
+}
+
+/** Each type's name in "…s normally have debit balances", and the usual innocent reason for the other side. */
+const ABNORMAL: Record<AccountType, { plural: string; why: string }> = {
+  asset: { plural: 'assets', why: 'more went out than it held, like an overdrawn bank account' },
+  'contra-asset': {
+    plural: 'contra-assets',
+    why: 'more was written back than was ever set aside',
+  },
+  liability: {
+    plural: 'liabilities',
+    why: 'more was paid than was owed, so the other side now owes this entity',
+  },
+  'contra-liability': {
+    plural: 'contra-liabilities',
+    why: 'more was taken off the debt than it carried',
+  },
+  equity: { plural: 'equity accounts', why: 'losses and draws are bigger than what owners put in' },
+  'contra-equity': {
+    plural: 'contra-equity accounts',
+    why: 'more was reissued than was bought back',
+  },
+  revenue: { plural: 'revenue accounts', why: 'refunds and reversals are bigger than the sales' },
+  'contra-revenue': {
+    plural: 'contra-revenue accounts',
+    why: 'more discounts were reversed than were given',
+  },
+  expense: { plural: 'expenses', why: 'refunds are bigger than what was spent' },
+  dividend: { plural: 'dividend accounts', why: 'more was reversed than was declared' },
+};
+
+/**
+ * Why a balance is flagged "(abnormal)": it sits on the side opposite the account type's normal side. E.g. "Cash
+ * has a credit balance: assets normally have debit balances. Check for a line on the wrong side — or more went
+ * out than it held, like an overdrawn bank account."
+ */
+export function abnormalNote(name: string, type: AccountType): string {
+  const normal = engine.normalSide(type);
+  const word = (s: Side) => (s === 'dr' ? 'debit' : 'credit');
+  const { plural, why } = ABNORMAL[type];
+  return `${name || 'This account'} has a ${word(normal === 'dr' ? 'cr' : 'dr')} balance: ${plural} normally have ${word(normal)} balances. Check for a line on the wrong side — or ${why}.`;
 }

@@ -527,6 +527,10 @@ th.sh-left[colspan='3'] {
   font-size: 0.7rem;
   font-weight: 400;
   color: var(--warn);
+  /* Hover it for why (see abnormalNote). */
+  cursor: help;
+  text-decoration: underline dotted;
+  text-underline-offset: 2px;
 }
 
 /* The "T": a heavy rule between Dr and Cr; a gap rule before each account; a double rule at A ‖ = ‖ L + E. */

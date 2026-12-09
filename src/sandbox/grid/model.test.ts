@@ -19,7 +19,7 @@ import {
   setOpening,
   updateAccount,
 } from '../model';
-import { equalsAt, setAmount, sheetBalance } from './model';
+import { abnormalNote, equalsAt, setAmount, sheetBalance } from './model';
 import { fromFile } from '../money';
 import { persistable } from '../model';
 
@@ -190,5 +190,20 @@ describe('URL state', () => {
     const back = engine.decodeSandbox(engine.encodeState(persistable(s)));
     expect(back).toEqual(persistable(s));
     expect(back!.entities[0]!.accounts[0]!.subtitle).toBe('Bank account');
+  });
+});
+
+describe('abnormalNote', () => {
+  it('says which side the balance is on, which side is normal, and why it might be', () => {
+    expect(abnormalNote('Cash', 'asset')).toBe(
+      'Cash has a credit balance: assets normally have debit balances. Check for a line on the wrong side — or more went out than it held, like an overdrawn bank account.',
+    );
+    expect(abnormalNote('Loan Payable', 'liability')).toMatch(
+      /^Loan Payable has a debit balance: liabilities normally have credit balances\./,
+    );
+    expect(abnormalNote('Allowance', 'contra-asset')).toMatch(
+      /has a debit balance: contra-assets normally have credit/,
+    );
+    expect(abnormalNote('', 'expense')).toMatch(/^This account has a credit balance/);
   });
 });
