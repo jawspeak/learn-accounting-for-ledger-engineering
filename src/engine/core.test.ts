@@ -165,8 +165,8 @@ describe('URL codec', () => {
         id: 'deposit',
         title: 'Deposit',
         text: '# Hi\nYou deposit **$100**.',
-        events: [{ id: 'e1', label: 'Deposit', lines: { you: row('r1', p('cash', 'dr', 100)).postings } }],
-        opening: { you: { lines: [{ accountId: 'cash', amount: 100 }] } },
+        events: [{ id: 'e1', label: 'Deposit', lines: { you: [{ accountId: 'cash', side: 'dr', amount: '100' }] } }],
+        opening: { you: { lines: [{ accountId: 'cash', amount: '100' }] } },
       },
     ],
   };

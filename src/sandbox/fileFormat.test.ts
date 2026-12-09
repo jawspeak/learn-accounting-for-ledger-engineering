@@ -29,7 +29,7 @@ describe('import: located errors', () => {
       errors: ['"v" must be 3 (this Sandbox\'s file version); found 2.'],
     });
     const s = JSON.parse(read('sandbox-example.json')) as SandboxFile;
-    s.scenarios[0]!.events[1]!.lines.cart![0]!.amount = -5;
+    s.scenarios[0]!.events[1]!.lines.cart![0]!.amount = '-5';
     const r = parseSandboxFile(JSON.stringify(s));
     expect(r.ok).toBe(false);
     expect(!r.ok && r.errors[0]).toMatch(
@@ -41,7 +41,7 @@ describe('import: located errors', () => {
     const s = JSON.parse(read('sandbox-example.json')) as SandboxFile;
     const ev = s.scenarios[0]!.events[0]!;
     ev.lines.cart![0]!.accountId = 'cash';
-    ev.lines.bank![0]!.amount = Number(ev.lines.bank![0]!.amount) + 1;
+    ev.lines.bank![0]!.amount = String(BigInt(ev.lines.bank![0]!.amount) + 1n);
     ev.none = ['bank'];
     expect(checkSandbox(s)).toEqual([
       'Borrow, buy a cart, sell coffee E1: cart posts to unknown account "cash".',

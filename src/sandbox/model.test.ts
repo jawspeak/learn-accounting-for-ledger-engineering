@@ -234,7 +234,7 @@ describe('entities × scenarios', () => {
     const s = ex();
     const out = persistable(s);
     const p = out.scenarios[0]!.events[0]!.lines.zap![0]!;
-    expect(p).toEqual({ accountId: 'fbo-cash', side: 'dr', amount: 5000 });
+    expect(p).toEqual({ accountId: 'fbo-cash', side: 'dr', amount: '5000' });
     expect(engine.decodeSandbox(engine.encodeState(out))).toEqual(out);
   });
 });

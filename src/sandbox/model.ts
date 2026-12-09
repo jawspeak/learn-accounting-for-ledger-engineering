@@ -659,21 +659,26 @@ export function stateFromBooks(
     entities,
     scenarios: scenarios.map((sc) => {
       const n = Math.max(0, ...sc.books.map((b) => b.rows.length));
-      const events: SandboxEvent<Money>[] = Array.from({ length: n }, (_, i) => {
-        const ev: SandboxEvent<Money> = { id: `e${i + 1}`, lines: {} };
+      const events: SandboxEvent<string>[] = Array.from({ length: n }, (_, i) => {
+        const ev: SandboxEvent<string> = { id: `e${i + 1}`, lines: {} };
         const none: string[] = [];
         // Every entity: one with no books in this scenario (or no row i) has no entry for the event.
         for (const entity of entities) {
           const r = sc.books.find((b) => b.id === entity.id)?.rows[i];
           if (!r || r.none) none.push(entity.id);
-          else ev.lines[entity.id] = r.postings;
+          // A file writes every amount as a string of digits.
+          else ev.lines[entity.id] = r.postings.map((p) => ({ ...p, amount: String(p.amount) }));
           if (r?.label && !ev.label) ev.label = r.label;
         }
         if (none.length) ev.none = none;
         return ev;
       });
-      const opening: Record<string, BalanceSheet<Money>> = {};
-      for (const b of sc.books) if (b.opening) opening[b.id] = b.opening;
+      const opening: Record<string, BalanceSheet<string>> = {};
+      for (const b of sc.books)
+        if (b.opening)
+          opening[b.id] = {
+            lines: b.opening.lines.map((l) => ({ ...l, amount: String(l.amount) })),
+          };
       return { id: sc.id, title: sc.title, text: sc.text, events, opening };
     }),
   };

@@ -2,8 +2,8 @@
  * Decimal precision per account ("scale"). Every Sandbox account has a scale — 2 by default (cents), 0 for whole
  * units, 4 for 1/10,000ths, up to 18 (e.g. a token with 18 decimals) — fixed when the account is created.
  *
- * - **In a file (and a link)**, an amount is an integer at its account's scale: scale 2, 100 = $1.00; scale 4,
- *   12345 = $1.2345 and 30 = $0.0030. A JSON number while it's exact (up to 2^53), a string of digits beyond.
+ * - **In a file (and a link)**, an amount is an integer at its account's scale, as a string of digits: scale 2,
+ *   "100" = $1.00; scale 4, "12345" = $1.2345 and "30" = $0.0030.
  * - **In memory**, every amount is a `bigint` at one common scale, the "unit" — the finest any account uses
  *   (`SandboxState.unit`, absent = 2). Sums across accounts are exact integer sums, so ∑Dr = ∑Cr works across
  *   scales (1.23 Dr against 1.2300 Cr balances) at any precision.
@@ -44,8 +44,10 @@ export const zeroAt = (scale: number) => (scale ? `$0.${'0'.repeat(scale)}` : '$
 /** "$0.01" — the smallest amount an account at this scale can hold. */
 export const smallestAt = (scale: number) => (scale ? `$0.${'0'.repeat(scale - 1)}1` : '$1');
 
-/** A tiny label for an account's precision: "4 dp" (decimal places). */
-export const scaleChip = (scale: number) => `${scale} dp`;
+const SUPERSCRIPT = '⁰¹²³⁴⁵⁶⁷⁸⁹';
+/** A tiny label for an account's precision, its smallest unit as a power of ten: "×10⁻⁴" (scale 4). */
+export const scaleChip = (scale: number) =>
+  scale === 0 ? '×10⁰' : `×10⁻${[...String(scale)].map((d) => SUPERSCRIPT[Number(d)]).join('')}`;
 
 /**
  * An amount held at `unit` decimal places, as money. With `scale` (an account's amount): exactly that many decimals,
@@ -138,14 +140,10 @@ function withUnitField<A>(s: SandboxState<A>, unit: number): SandboxState<A> {
   return out;
 }
 
-/** A file amount (a number, or digits) → a bigint. */
-export const fromFileAmount = (a: FileAmount): bigint =>
-  typeof a === 'number' ? BigInt(Math.trunc(a)) : BigInt(a);
-/** A bigint → a file amount: a number while it's exact, digits beyond. */
-export const toFileAmount = (a: bigint): FileAmount =>
-  a <= BigInt(Number.MAX_SAFE_INTEGER) && a >= -BigInt(Number.MAX_SAFE_INTEGER)
-    ? Number(a)
-    : a.toString();
+/** A file amount (a string of digits) → a bigint. */
+export const fromFileAmount = (a: FileAmount): bigint => BigInt(a);
+/** A bigint → a file amount: always a string of digits. */
+export const toFileAmount = (a: bigint): FileAmount => a.toString();
 
 /** A file's state (amounts at each account's scale) → in memory (bigints at the finest scale). */
 export function fromFile(s: SandboxFile): SandboxState {
@@ -284,13 +282,13 @@ export function useMoney() {
 }
 export type MoneyApi = ReturnType<typeof useMoney>;
 
-/** An account's precision as a tiny chip ("4 dp"), shown when it isn't the usual 2 (cents). */
+/** An account's precision as a tiny chip ("×10⁻⁴"), shown when it isn't the usual 2 (cents). */
 export function ScaleChip({ scale }: { scale?: number }) {
   if (scale === undefined || scale === DEFAULT_SCALE) return null;
   return (
     <span
       className="sbx-scale-chip"
-      title={`Scale ${scale}: ${scale} decimal place${scale === 1 ? '' : 's'} (smallest amount ${smallestAt(scale)})`}
+      title={`Scale ${scale}: amounts in units of 10^-${scale} — ${scale} decimal place${scale === 1 ? '' : 's'}, smallest amount ${smallestAt(scale)}`}
     >
       {scaleChip(scale)}
     </span>
@@ -323,7 +321,7 @@ export function ScaleInput({
         }}
       />
       <span className="note" aria-hidden="true">
-        dp
+        {scaleChip(value)}
       </span>
     </span>
   );

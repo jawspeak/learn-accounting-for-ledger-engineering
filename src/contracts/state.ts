@@ -6,7 +6,6 @@ import type {
   Account,
   BalanceSheet,
   EntityId,
-  Money,
   Posting,
   TransactionRow,
   TrialBalanceLine,
@@ -70,9 +69,9 @@ export interface SandboxState<A = bigint> {
   scenarios: SandboxScenario<A>[];
 }
 
-/** A Sandbox file or link: each amount an integer at its account's scale — a JSON number, or a string of digits
- *  when it's too big for one (beyond 2^53). */
-export type FileAmount = Money | string;
+/** A Sandbox file or link: each amount an integer at its account's scale, always as a string of digits ("12345") —
+ *  exact at any size. */
+export type FileAmount = string;
 export type SandboxFile = SandboxState<FileAmount>;
 
 /** A row of one entity's journal: one event's entry (`none` when the event has no entry in these books). */

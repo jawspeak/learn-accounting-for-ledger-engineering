@@ -30,7 +30,7 @@
           "type": "asset",
           "scale": 18,
           "number": "1200",
-          "description": "A token with 18 decimals: amounts are digit strings (1000000000000000000 = $1)."
+          "description": "A token with 18 decimals: \"1000000000000000000\" = $1."
         },
         {
           "id": "accounts-payable",
@@ -114,7 +114,7 @@
           "name": "Interest Income",
           "type": "revenue",
           "scale": 4,
-          "description": "Kept at scale 4 (1/10,000ths of a dollar): 100000 = $10.0000."
+          "description": "Kept at scale 4 (1/10,000ths of a dollar): \"100000\" = $10.0000."
         }
       ]
     }
@@ -129,7 +129,7 @@
           "lines": [
             {
               "accountId": "checking",
-              "amount": 50000
+              "amount": "50000"
             },
             {
               "accountId": "loyalty-tokens",
@@ -137,7 +137,7 @@
             },
             {
               "accountId": "owner-capital",
-              "amount": 50100
+              "amount": "50100"
             }
           ]
         },
@@ -145,15 +145,15 @@
           "lines": [
             {
               "accountId": "reserves-fed",
-              "amount": 1000000
+              "amount": "1000000"
             },
             {
               "accountId": "deposits-business",
-              "amount": 500000
+              "amount": "500000"
             },
             {
               "accountId": "paid-in-capital",
-              "amount": 500000
+              "amount": "500000"
             }
           ]
         }
@@ -167,24 +167,24 @@
               {
                 "accountId": "checking",
                 "side": "dr",
-                "amount": 200000
+                "amount": "200000"
               },
               {
                 "accountId": "loan-payable",
                 "side": "cr",
-                "amount": 200000
+                "amount": "200000"
               }
             ],
             "bank": [
               {
                 "accountId": "loans-receivable",
                 "side": "dr",
-                "amount": 200000
+                "amount": "200000"
               },
               {
                 "accountId": "deposits-business",
                 "side": "cr",
-                "amount": 200000
+                "amount": "200000"
               }
             ]
           }
@@ -197,24 +197,24 @@
               {
                 "accountId": "equipment",
                 "side": "dr",
-                "amount": 150000
+                "amount": "150000"
               },
               {
                 "accountId": "checking",
                 "side": "cr",
-                "amount": 150000
+                "amount": "150000"
               }
             ],
             "bank": [
               {
                 "accountId": "deposits-business",
                 "side": "dr",
-                "amount": 150000
+                "amount": "150000"
               },
               {
                 "accountId": "reserves-fed",
                 "side": "cr",
-                "amount": 150000
+                "amount": "150000"
               }
             ]
           }
@@ -227,24 +227,24 @@
               {
                 "accountId": "checking",
                 "side": "dr",
-                "amount": 30000
+                "amount": "30000"
               },
               {
                 "accountId": "sales",
                 "side": "cr",
-                "amount": 30000
+                "amount": "30000"
               }
             ],
             "bank": [
               {
                 "accountId": "reserves-fed",
                 "side": "dr",
-                "amount": 30000
+                "amount": "30000"
               },
               {
                 "accountId": "deposits-business",
                 "side": "cr",
-                "amount": 30000
+                "amount": "30000"
               }
             ]
           }
@@ -257,24 +257,24 @@
               {
                 "accountId": "interest-expense",
                 "side": "dr",
-                "amount": 1000
+                "amount": "1000"
               },
               {
                 "accountId": "checking",
                 "side": "cr",
-                "amount": 1000
+                "amount": "1000"
               }
             ],
             "bank": [
               {
                 "accountId": "deposits-business",
                 "side": "dr",
-                "amount": 1000
+                "amount": "1000"
               },
               {
                 "accountId": "interest-income",
                 "side": "cr",
-                "amount": 100000
+                "amount": "100000"
               }
             ]
           }
@@ -290,11 +290,11 @@
           "lines": [
             {
               "accountId": "checking",
-              "amount": 50000
+              "amount": "50000"
             },
             {
               "accountId": "owner-capital",
-              "amount": 50000
+              "amount": "50000"
             }
           ]
         }
@@ -308,12 +308,12 @@
               {
                 "accountId": "repairs-expense",
                 "side": "dr",
-                "amount": 5000
+                "amount": "5000"
               },
               {
                 "accountId": "accounts-payable",
                 "side": "cr",
-                "amount": 5000
+                "amount": "5000"
               }
             ]
           },

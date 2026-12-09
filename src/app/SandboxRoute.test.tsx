@@ -778,7 +778,7 @@ describe('journal model', () => {
     e = setLineAmount(e, 0, 0, 700n); // an amount on a line with no account yet
     const s = persistable(withBooks(bank(), LOAN, 0, e));
     expect(s.scenarios[LOAN]!.events[0]!.lines.you).toEqual([
-      { accountId: 'cash', side: 'cr', amount: 500 },
+      { accountId: 'cash', side: 'cr', amount: '500' },
     ]);
   });
 
@@ -846,8 +846,8 @@ describe('account scale (decimal places)', () => {
     expect(document.querySelector('.jx-status')).toBeNull();
     flush();
     expect(urlState()!.scenarios[0]!.events[0]!.lines.you).toEqual([
-      { accountId: 'cash', side: 'dr', amount: 123 },
-      { accountId: 'fees', side: 'cr', amount: 12300 },
+      { accountId: 'cash', side: 'dr', amount: '123' },
+      { accountId: 'fees', side: 'cr', amount: '12300' },
     ]);
     fireEvent.blur(screen.getByLabelText('Entry 1 line 2 credit'));
     expect(screen.getByLabelText<HTMLInputElement>('Entry 1 line 2 credit').value).toBe('$1.2300');
@@ -879,7 +879,7 @@ describe('account scale (decimal places)', () => {
     ]);
     // A tiny chip beside accounts that aren't cents.
     const line = screen.getByLabelText('Entry 1 line 1 account').closest('td')!;
-    expect(line.querySelector('.sbx-scale-chip')!.textContent).toBe('18 dp');
+    expect(line.querySelector('.sbx-scale-chip')!.textContent).toBe('×10⁻¹⁸');
     const chart = screen.getByRole('table', { name: /^Chart of accounts/ });
     expect(
       within(chart).getByRole('rowheader', { name: /^Cash/ }).querySelector('.sbx-scale-chip'),

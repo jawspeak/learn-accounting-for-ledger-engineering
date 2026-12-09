@@ -75,13 +75,13 @@ describe('a file’s amounts (each at its account’s scale) ↔ memory (bigints
             id: 'e1',
             lines: {
               co: [
-                { accountId: 'cash', side: 'dr', amount: 123 },
-                { accountId: 'fees', side: 'cr', amount: 12300 },
+                { accountId: 'cash', side: 'dr', amount: '123' },
+                { accountId: 'fees', side: 'cr', amount: '12300' },
               ],
             },
           },
         ],
-        opening: { co: { lines: [{ accountId: 'units', amount: 5 }] } },
+        opening: { co: { lines: [{ accountId: 'units', amount: '5' }] } },
       },
     ],
   });
@@ -106,7 +106,7 @@ describe('a file’s amounts (each at its account’s scale) ↔ memory (bigints
     expect(withUnit(next)).toBe(next); // nothing finer: unchanged
   });
 
-  it('an amount too big for a JSON number is written as digits, and read back exactly', () => {
+  it('every amount is a string of digits, exact at any size', () => {
     const f = file();
     f.entities[0]!.accounts.push({ id: 'eth', name: 'ETH', type: 'asset', scale: 18 });
     f.scenarios[0]!.opening.co!.lines.push({ accountId: 'eth', amount: '1234567890123456789' });
@@ -115,15 +115,18 @@ describe('a file’s amounts (each at its account’s scale) ↔ memory (bigints
     expect(mem.scenarios[0]!.opening.co!.lines[1]!.amount).toBe(1234567890123456789n);
     const back = toFile(mem);
     expect(back.scenarios[0]!.opening.co!.lines[1]!.amount).toBe('1234567890123456789');
-    expect(back.scenarios[0]!.opening.co!.lines[0]!.amount).toBe(5); // small ones stay numbers
+    expect(back.scenarios[0]!.opening.co!.lines[0]!.amount).toBe('5'); // every amount is digits
   });
 
-  it('the schema takes scales 0–18 and amounts as integers or digit strings', () => {
+  it('the schema takes scales 0–18 and amounts only as digit strings', () => {
     const f = file();
     f.entities[0]!.accounts[0]!.scale = 19;
     expect(schemas.sandboxStateSchema.safeParse(f).success).toBe(false);
     const g = file();
     g.scenarios[0]!.events[0]!.lines.co![0]!.amount = '1.5';
     expect(schemas.sandboxStateSchema.safeParse(g).success).toBe(false);
+    const n = JSON.parse(JSON.stringify(file()));
+    n.scenarios[0].events[0].lines.co[0].amount = 123; // a JSON number: not the convention
+    expect(schemas.sandboxStateSchema.safeParse(n).success).toBe(false);
   });
 });

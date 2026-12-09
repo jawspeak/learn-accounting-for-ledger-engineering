@@ -74,7 +74,7 @@ Export / Import), so a person or an agent can write one by hand and open it in t
   "text": "Markdown: what happens, and anything worth noticing.",
   "opening": {
     // by entity id; omit an entity to start it at zero
-    "cart": { "lines": [{ "accountId": "checking", "amount": 50000 }] },
+    "cart": { "lines": [{ "accountId": "checking", "amount": "50000" }] },
   },
   "events": [/* Event, ... in order: E1, E2, … */],
 }
@@ -93,12 +93,12 @@ A = L + E.
   "lines": {
     // each affected entity's journal entry for this event, by entity id
     "cart": [
-      { "accountId": "checking", "side": "dr", "amount": 200000 },
-      { "accountId": "loan-payable", "side": "cr", "amount": 200000 },
+      { "accountId": "checking", "side": "dr", "amount": "200000" },
+      { "accountId": "loan-payable", "side": "cr", "amount": "200000" },
     ],
     "bank": [
-      { "accountId": "loans-receivable", "side": "dr", "amount": 200000 },
-      { "accountId": "deposits-business", "side": "cr", "amount": 200000 },
+      { "accountId": "loans-receivable", "side": "dr", "amount": "200000" },
+      { "accountId": "deposits-business", "side": "cr", "amount": "200000" },
     ],
   },
   "none": [], // entity ids this event doesn't touch (no entry in their books)
@@ -106,7 +106,7 @@ A = L + E.
 ```
 
 A **line** (posting) is `{ "accountId", "side": "dr" | "cr", "amount" }`, where `amount` is a **positive integer
-at the account's scale** (scale 2: `$2,000.00` → `200000`).
+at the account's scale, as a string of digits** (scale 2: `$2,000.00` → `"200000"`).
 
 For every event, each entity is in exactly one state:
 
@@ -120,29 +120,28 @@ For every event, each entity is in exactly one state:
 Every account has a **scale**: how many decimal places its amounts have, **0 to 18** (2 = cents; 18 suits tokens
 such as ETH). Every amount in the file — a line or an opening balance — is an **integer at its account's scale**:
 
-| `scale`                | Smallest amount       | `$1.00` is              | `100` means         | `12345` means         |
-| ---------------------- | --------------------- | ----------------------- | ------------------- | --------------------- |
-| `0`                    | $1                    | `1`                     | $100                | $12,345               |
-| `2` (cents, the usual) | $0.01                 | `100`                   | $1.00               | $123.45               |
-| `4`                    | $0.0001               | `10000`                 | $0.0100             | $1.2345               |
-| `18`                   | $0.000000000000000001 | `"1000000000000000000"` | $0.0000000000000001 | $0.000000000000012345 |
+| `scale`                | Chip   | Smallest amount       | `$1.00` is              | `"100"` means       | `"12345"` means       |
+| ---------------------- | ------ | --------------------- | ----------------------- | ------------------- | --------------------- |
+| `0`                    | ×10⁰   | $1                    | `"1"`                   | $100                | $12,345               |
+| `2` (cents, the usual) | —      | $0.01                 | `"100"`                 | $1.00               | $123.45               |
+| `4`                    | ×10⁻⁴  | $0.0001               | `"10000"`               | $0.0100             | $1.2345               |
+| `18`                   | ×10⁻¹⁸ | $0.000000000000000001 | `"1000000000000000000"` | $0.0000000000000001 | $0.000000000000012345 |
 
-Write an amount as a JSON **number** while it's at most 9007199254740991 (2^53 − 1, the largest integer JSON numbers
-hold exactly); beyond that, write it as a **string of digits**: `"amount": "1234567890123456789"`. Either form is
-accepted anywhere; the Sandbox exports numbers where they're exact and strings otherwise. Never write a decimal
-point or an exponent (`1.5`, `1e18`).
+Amounts are always written as **strings of digits** — `"amount": "12345"`, `"amount": "1000000000000000000"` —
+never as JSON numbers (which lose precision past 2^53) and never with a decimal point or exponent (`"1.5"`,
+`"1e18"`). A negative opening balance (an abnormal balance) has a leading minus: `"-500"`.
 
-An entry balances when its debits equal its credits **as amounts**, across scales: Dr `123` on a scale-2 account
-($1.23) balances Cr `12300` on a scale-4 account ($1.2300). The Sandbox does this arithmetic exactly (as big
+An entry balances when its debits equal its credits **as amounts**, across scales: Dr `"123"` on a scale-2 account
+($1.23) balances Cr `"12300"` on a scale-4 account ($1.2300). The Sandbox does this arithmetic exactly (as big
 integers), at any scale. In the Sandbox you type decimals ("1.2345"), limited to the account's scale; a scale is
 chosen when the account is created and can't be changed, and accounts that aren't at scale 2 show a small chip
-("4 dp").
+with their smallest unit ("×10⁻⁴").
 
 ## Rules the Sandbox checks
 
 The file **won't import** unless it matches the schema: `v` is 3, the required fields are there, types are valid,
-every account has a `scale` (0–18), amounts are integers — numbers or digit strings (lines: > 0), and contra accounts name a `contraOf`. The error says where, e.g.
-`scenarios[0].events[1].lines.cart[0].amount: Too small: expected number to be >0`.
+every account has a `scale` (0–18), every amount is a string of digits (lines: > 0), and contra accounts name a `contraOf`. The error says where, e.g.
+`scenarios[0].events[1].lines.cart[0].amount: a positive integer as a string of digits, e.g. "12345"`.
 
 It **imports with warnings** when (fix these — they're almost always mistakes):
 

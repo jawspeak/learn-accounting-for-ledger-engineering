@@ -235,16 +235,13 @@ export const sectionSchema = z.object({
   problemIds: z.array(z.string()),
 });
 
-/** A Sandbox file's amount: an integer at its account's scale — a JSON number, or a string of digits when it's too
- *  big to be exact as a number (beyond 2^53, e.g. at scale 18). */
-const fileAmount = z.union([
-  z.number().int(),
-  z.string().regex(/^-?\d+$/, 'an integer, as digits'),
-]);
-const positiveFileAmount = fileAmount.refine(
-  (a) => (typeof a === 'number' ? a > 0 : /^\d+$/.test(a) && BigInt(a) > 0n),
-  'must be greater than 0',
-);
+/** A Sandbox file's amount: an integer at its account's scale, always written as a string of digits ("12345") —
+ *  one convention, exact at any size (JSON numbers lose precision past 2^53). */
+const fileAmount = z.string().regex(/^-?\d+$/, 'an integer as a string of digits, e.g. "12345"');
+const positiveFileAmount = z
+  .string()
+  .regex(/^\d+$/, 'a positive integer as a string of digits, e.g. "12345"')
+  .refine((a) => /^\d+$/.test(a) && BigInt(a) > 0n, 'must be greater than 0');
 const sandboxPostingSchema = z.object({
   accountId: id,
   side: sideSchema,

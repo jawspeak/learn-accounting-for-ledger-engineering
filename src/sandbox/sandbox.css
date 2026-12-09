@@ -629,7 +629,7 @@
   margin-left: 0.25rem;
 }
 
-/* An account's precision when it isn't cents: "4 dp" — tiny, beside its tags. */
+/* An account's precision when it isn't cents: "×10⁻⁴" — tiny, beside its tags. */
 .sbx-scale-chip {
   display: inline-block;
   margin: 0 0.2rem;
@@ -645,7 +645,7 @@
 .sh-head .sbx-scale-chip {
   margin-top: 0.1rem;
 }
-/* A new account's scale: a small number field, "2 dp". */
+/* A new account's scale: a small number field. */
 .sbx-scale-input {
   display: inline-flex;
   align-items: center;
